@@ -55,6 +55,11 @@
             transform: translateX(calc(100% + 1rem));
             visibility: hidden;
         }
+        /* Telefon: butang arah memberi laluan kepada menu yang terbuka */
+        #mobileDpad { transition: opacity 0.2s ease; }
+        @media (max-width: 639px) {
+            #sidebar:not(.menu-hidden) ~ #mobileDpad { opacity: 0; pointer-events: none; }
+        }
         .mode-btn.active {
             background: #2563eb;
             color: #ffffff;
