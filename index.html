@@ -133,6 +133,11 @@
         <!-- Paparan Model -->
         <div class="p-3.5 border-b border-slate-700/60 space-y-2">
             <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Kawalan Paparan</div>
+            <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Waktu">
+                <button data-time="siang" class="mode-btn active rounded-xl border border-slate-600/80 py-2 text-xs font-medium transition">Siang</button>
+                <button data-time="petang" class="mode-btn rounded-xl border border-slate-600/80 py-2 text-xs font-medium transition">Petang</button>
+                <button data-time="malam" class="mode-btn rounded-xl border border-slate-600/80 py-2 text-xs font-medium transition">Malam</button>
+            </div>
             <button id="btnToggleRoof" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium transition">
                 <span>Tunjuk / Sorok Bumbung</span>
                 <span id="roofBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-mono">TUNJUK</span>
@@ -292,6 +297,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = `
+uniform vec3 uTint;
 varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying float vF; varying float vC;
 uniform sampler2D uMap;
 void main(){
@@ -303,13 +309,13 @@ void main(){
   float side = 1.0 - smoothstep(0.15, 0.45, abs(vF));     // sisi badan: kain polos, bukan corak yang tertarik
   if (vC > 1.5) c = mix(c, texture2D(uMap, vec2(clamp(min(vUv.x, 1.0 - vUv.x), 0.104, 0.302), 1.0 - 522.0 / 1433.0)).rgb, side);
   else if (vC > 0.5) c = mix(c, texture2D(uMap, vec2(351.0 / 1098.0, vUv.y)).rgb, side);
-  gl_FragColor = vec4(c * li, 1.0);
+  gl_FragColor = vec4(c * li * uTint, 1.0);
 }`;
 
 function createAuditor() {
   const tex = new THREE.Texture(), img = new Image();
   tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 8;
-  const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: { uMap: { value: tex } } });
+  const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: { uMap: { value: tex }, uTint: { value: new THREE.Vector3(1, 1, 1) } } });
   mat.visible = false;
   img.onload = () => { tex.image = img; tex.needsUpdate = true; mat.visible = true; };
   img.src = AUDITOR_IMG;
@@ -482,6 +488,7 @@ function createAuditor() {
   return {
     group,
     reach() { grab = 0.999; },
+    tint(r, g, b) { mat.uniforms.uTint.value.set(r, g, b); },
     update(dt, mode, x, groundY, z, jumpY, yaw) {
       dt = Math.max(0, Math.min(dt, 0.05));
       const k = Math.min(1, dt * 5);
@@ -626,6 +633,7 @@ return { createAuditor, createOrbitCamera, createMotion };
             buildFurniture();
             buildSkirting();
             buildFittings();
+            buildSurroundings();
             applyHouseShading();
             normaliseColours();
             buildSky();
@@ -882,13 +890,12 @@ return { createAuditor, createOrbitCamera, createMotion };
         }
 
         const HORIZON = 0xd9e6ee;                       // warna ufuk langit = warna kabus
-        const SUN_POS = new THREE.Vector3(16, 25, -18);
-        let skyDome, matLamp;
+        let skyDome, matLamp, sun;
 
         function setupLights() {
             // Matahari sahaja; cahaya teduh datang daripada langit (buildSky)
-            const sun = new THREE.DirectionalLight(new THREE.Color(0xfff1dc).convertSRGBToLinear(), 1.55);
-            sun.position.copy(SUN_POS);
+            sun = new THREE.DirectionalLight(new THREE.Color(0xfff1dc).convertSRGBToLinear(), 1.55);
+            sun.position.set(...TIMES.siang.sun);
             sun.castShadow = true;
             sun.shadow.mapSize.set(2048, 2048);
             const c = sun.shadow.camera, d = 12.5;
@@ -902,6 +909,12 @@ return { createAuditor, createOrbitCamera, createMotion };
 
         // Langit bergradien dengan awan nipis; turut menjadi cahaya persekitaran dan pantulan kaca
         function buildSky() {
+            skyDome = new THREE.Mesh(new THREE.SphereGeometry(120, 32, 24), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
+            skyDome.renderOrder = -1;
+            scene.add(skyDome);
+            setTimeOfDay('siang');
+        }
+        function paintSky({ zenith, middle, edge, soil, cloud: puff, stars }) {
             const W = 1024, H = 512, c = document.createElement('canvas');
             c.width = W; c.height = H;
             const ctx = c.getContext('2d'), img = ctx.createImageData(W, H), px = img.data;
@@ -913,7 +926,6 @@ return { createAuditor, createOrbitCamera, createMotion };
                 const row = (b, k) => mix(hash(X, Y + b, Z + k), hash(X + 1, Y + b, Z + k), u);
                 return mix(mix(row(0, 0), row(1, 0), v), mix(row(0, 1), row(1, 1), v), w);
             };
-            const zenith = [74, 134, 200], middle = [146, 188, 226], edge = [217, 230, 238], soil = [112, 104, 96];
             for (let y = 0; y < H; y++) {
                 const el = Math.PI * (0.5 - (y + 0.5) / H), up = Math.sin(el), r = Math.cos(el);
                 for (let x = 0; x < W; x++) {
@@ -926,23 +938,30 @@ return { createAuditor, createOrbitCamera, createMotion };
                             const a = x / W * Math.PI * 2, s = 1.5 / (up + 0.25), nx = Math.cos(a) * r * s * 2, nz = Math.sin(a) * r * s * 2;
                             const f = noise(nx, 3, nz) * 0.55 + noise(nx * 2.1, 9, nz * 2.1) * 0.28 + noise(nx * 4.3, 17, nz * 4.3) * 0.17;
                             const cloud = step(0.50, 0.78, f) * 0.75 * step(0.04, 0.2, up);
-                            col = col.map(v => mix(v, 250, cloud));
+                            col = col.map((v, i) => mix(v, puff[i], cloud));
                         }
                     }
                     px[k] = col[0]; px[k + 1] = col[1]; px[k + 2] = col[2]; px[k + 3] = 255;
                 }
             }
             ctx.putImageData(img, 0, 0);
+            if (stars) for (let i = 0; i < 520; i++) {                 // bintang dan bulan
+                const x = hash(i, 1, 2) * W, y = Math.pow(hash(i, 5, 7), 0.8) * H * 0.46;
+                ctx.fillStyle = `rgba(235,240,255,${0.25 + hash(i, 3, 9) * 0.7})`; ctx.fillRect(x, y, hash(i, 8, 4) > 0.9 ? 1.6 : 1, 1);
+            }
+            if (stars) { const g = ctx.createRadialGradient(690, 118, 3, 690, 118, 40); g.addColorStop(0, 'rgba(190,205,240,0.45)'); g.addColorStop(1, 'rgba(190,205,240,0)'); ctx.fillStyle = g; ctx.fillRect(640, 70, 100, 100); ctx.fillStyle = '#f3f1e4'; ctx.beginPath(); ctx.arc(690, 118, 5, 0, 7); ctx.fill(); }
             const tex = new THREE.CanvasTexture(c);
             tex.encoding = THREE.sRGBEncoding;
-            skyDome = new THREE.Mesh(new THREE.SphereGeometry(120, 32, 24), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
-            skyDome.renderOrder = -1;
 
-            const envScene = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer);
+            const envScene = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer), at = skyDome.position.clone();
+            skyDome.material.map = tex; skyDome.position.set(0, 0, 0);
+            skyDome.material.needsUpdate = true;
             envScene.add(skyDome);
-            scene.environment = pmrem.fromScene(envScene, 0, 0.1, 200).texture;
+            const env = pmrem.fromScene(envScene, 0, 0.1, 200).texture;
             pmrem.dispose();
+            skyDome.position.copy(at);
             scene.add(skyDome);
+            return { map: tex, env };
         }
 
         // Warna hex & tekstur ditulis dalam sRGB; pencahayaan memerlukan nilai linear
@@ -1378,13 +1397,13 @@ return { createAuditor, createOrbitCamera, createMotion };
         ];
         // Paip hujan PVC 90 mm di bucu belakang dan tepi. [x, z, arah keluar]
         const DOWNPIPES = [[6.05, 4.952, [0, 1]], [2.20, 4.952, [0, 1]], [-1.29, 4.952, [0, 1]], [-6.05, 4.952, [0, 1]], [6.3235, -4.98, [1, 0]]];
-        // Aircond "back to back": unit luar betul-betul di belakang dinding unit dalam, paip menembusi satu dinding sahaja
+        // Aircond "back to back": unit luar digantung pada dinding, setentang dan sama tinggi dengan unit dalam; paip terus menembusi dinding
         const AIRCONDS = [
-            { x: -3.64, z: -1.599, n: [0, -1], w: 0.90, y: PLINTH_H + 0.01 - COURT_DROP },   // Living 2.0 HP -> courtyard
-            { x: -3.70, z: 4.802, n: [0, -1], w: 0.80, y: 0.02 },                            // Master 1.5 HP -> belakang
-            { x: 1.505, z: 6.021, n: [0, -1], w: 0.77, y: 0.02 },                            // Bedroom 2 1.0 HP -> belakang
-            { x: 4.285, z: 4.802, n: [0, -1], w: 0.77, y: 0.02 },                            // Bedroom 3 1.0 HP -> belakang
-            { x: 6.1735, z: -1.04, n: [-1, 0], w: 0.77, y: 0.02 }                            // Bedroom 4 1.0 HP -> tepi
+            { x: -3.64, z: -1.599, n: [0, -1], w: 0.90 },   // Living 2.0 HP -> courtyard
+            { x: -3.70, z: 4.802, n: [0, -1], w: 0.80 },                            // Master 1.5 HP -> belakang
+            { x: 1.505, z: 6.021, n: [0, -1], w: 0.77 },                            // Bedroom 2 1.0 HP -> belakang
+            { x: 4.285, z: 4.802, n: [0, -1], w: 0.77 },                            // Bedroom 3 1.0 HP -> belakang
+            { x: 6.1735, z: -1.04, n: [-1, 0], w: 0.77 }                            // Bedroom 4 1.0 HP -> tepi
         ];
         function buildFittings() {
             const white = [], dark = [], grey = [];
@@ -1410,20 +1429,16 @@ return { createAuditor, createOrbitCamera, createMotion };
                 put(dark, m, [boxGeo(-W + 0.05, W - 0.05, -0.004, 0.004, -0.032, 0.032).rotateX(-0.62).translate(0, y + 0.028, 0.158)]);
                 put(white, m, [boxGeo(-W + 0.055, W - 0.055, -0.003, 0.003, -0.026, 0.026).rotateX(-0.25).translate(0, y + 0.014, 0.170)]);
                 put(grey, m, [boxGeo(-W + 0.002, W - 0.002, y + 0.098, y + 0.101, D - 0.02, D - 0.003), boxGeo(W - 0.14, W - 0.08, y + 0.13, y + 0.145, D - 0.01, D + 0.001)]);
-                // Unit luar di atas tapak, 100 mm dari dinding
-                const b = [a.x - a.n[0] * WALL_T, a.z - a.n[1] * WALL_T], o = new THREE.Matrix4().makeRotationY(Math.atan2(-a.n[0], -a.n[1])).setPosition(b[0], a.y, b[1]);
+                // Unit luar pada pendakap dinding, 100 mm dari dinding; tengahnya sama tinggi dengan tengah unit dalam
+                const b = [a.x - a.n[0] * WALL_T, a.z - a.n[1] * WALL_T], o = new THREE.Matrix4().makeRotationY(Math.atan2(-a.n[0], -a.n[1])).setPosition(b[0], PLINTH_H + 0.01 + y + H / 2 - 0.375, b[1]);
                 const Z1 = 0.10, Z2 = 0.39, Y1 = 0.10, Y2 = 0.65, c = -0.10, cy = (Y1 + Y2) / 2;
                 put(white, o, [boxGeo(-0.39, 0.39, Y1, Y2, Z1, Z2)]);
-                put(grey, o, [boxGeo(-0.32, -0.24, 0, Y1, Z1, Z2), boxGeo(0.24, 0.32, 0, Y1, Z1, Z2), boxGeo(0.215, 0.218, Y1 + 0.01, Y2 - 0.01, Z2, Z2 + 0.001)]);
+                put(grey, o, [...[-0.27, 0.27].flatMap(u => [boxGeo(u - 0.02, u + 0.02, Y1 - 0.04, Y1, 0, Z2 + 0.03), boxGeo(u - 0.02, u + 0.02, Y1 - 0.34, Y1, 0, 0.012), boxGeo(u - 0.012, u + 0.012, -0.012, 0.012, 0, 0.43).rotateX(-0.72).translate(0, Y1 - 0.31, 0.01)]), boxGeo(0.215, 0.218, Y1 + 0.01, Y2 - 0.01, Z2, Z2 + 0.001)]);
                 put(dark, o, [new THREE.CircleGeometry(0.225, 36).translate(c, cy, Z2 + 0.001), ...[0, 1, 2, 3, 4].map(i => boxGeo(0.391, 0.392, Y1 + 0.12 + i * 0.07, Y1 + 0.15 + i * 0.07, Z1 + 0.05, Z2 - 0.05))]);
                 put(grey, o, [0, 1, 2].map(i => new THREE.CircleGeometry(0.19, 10, i * Math.PI * 2 / 3, 1.25).translate(c, cy, Z2 + 0.003)));
                 put(white, o, [...[0.05, 0.095, 0.14, 0.185, 0.23].map(r => new THREE.TorusGeometry(r, 0.0035, 5, 36).translate(c, cy, Z2 + 0.014)), ...[0, 1, 2, 3].map(i => boxGeo(-0.23, 0.23, -0.004, 0.004, 0.010, 0.016).rotateZ(i * Math.PI / 4).translate(c, cy, Z2)),
                     new THREE.CylinderGeometry(0.045, 0.045, 0.012, 20).rotateX(Math.PI / 2).translate(c, cy, Z2 + 0.014)]);
-                // Salur paip terus dari belakang unit dalam ke unit luar
-                const up = PLINTH_H + 0.01 + y + 0.10 - a.y;
-                put(white, o, [boxGeo(0.27, 0.34, 0.40, up, 0, 0.065), boxGeo(0.255, 0.355, up, up + 0.09, 0, 0.075), boxGeo(0.28, 0.33, 0.40, 0.45, 0.06, Z1)]);
-                const p = [[-0.39, 0], [0.39, Z2]].map(([u, v]) => new THREE.Vector3(u, 0, v).applyMatrix4(o));
-                colliders.push({ x1: Math.min(p[0].x, p[1].x), x2: Math.max(p[0].x, p[1].x), z1: Math.min(p[0].z, p[1].z), z2: Math.max(p[0].z, p[1].z) });
+                put(white, o, [boxGeo(0.25, 0.35, cy - 0.05, cy + 0.05, 0, Z1), boxGeo(0.23, 0.37, cy - 0.07, cy + 0.07, 0, 0.012)]);   // paip terus menembusi dinding
             });
             const mat = (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 });
             addMerged(white, mat(0xf4f4f2, 0.42)); addMerged(grey, mat(0xa5a8aa, 0.5)); addMerged(dark, mat(0x25272a, 0.6), scene, false);
@@ -1529,6 +1544,216 @@ return { createAuditor, createOrbitCamera, createMotion };
             });
             const b = document.getElementById('curtainPrompt'), text = nearCurtain ? (nearCurtain.want ? 'Buka langsir' : 'Tutup langsir') : '';
             if (b.dataset.text !== text) { b.dataset.text = text; b.classList.toggle('hidden', !text); if (text) document.getElementById('curtainPromptText').textContent = text; }
+        }
+
+        /* ---------------------------------------------------------------------
+           PERSEKITARAN LUAR (ikut gambar tapak): kelikir, rumput, pagar, jalan, kelapa sawit & pokok getah
+           --------------------------------------------------------------------- */
+        const LOT = [-18.5, -13.5, 9.2, 9.5], FENCE = [-20.5, -15.5, 11.5, 11.5], GATE = { z: -3.353, half: 2.6 }, ROAD = [-29.0, -24.0];
+        const SCONCES = [];                  // kedudukan lampu tanglung, diisi oleh addWallSconce
+        const lampTime = { gain: { value: 1 }, porch: { value: 0 } };
+        let matLantern;
+
+        function buildSurroundings() {
+            let seed = 41;
+            const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, span = (a, b) => a + rnd() * (b - a);
+            const speck = (S, base, n, shades, r1, r2) => tileCanvas(S, S, ctx => {
+                ctx.fillStyle = base; ctx.fillRect(0, 0, S, S);
+                for (let i = 0; i < n; i++) {
+                    const x = rnd() * S, y = rnd() * S, r = span(r1, r2);
+                    ctx.fillStyle = shades[Math.floor(rnd() * shades.length)];
+                    [-S, 0, S].forEach(a => [-S, 0, S].forEach(b => { if (x + a > -r && x + a < S + r && y + b > -r && y + b < S + r) { ctx.beginPath(); ctx.ellipse(x + a, y + b, r, r * 0.75, i, 0, 7); ctx.fill(); } }));
+                }
+            });
+            matGround.map = speck(512, '#4d4c4d', 5200, ['#5f5e60', '#6d6c6e', '#403f41', '#565557', '#7b7a7b', '#383739'], 1.6, 4.6);
+            matGround.color.set(0xffffff);
+
+            // ---- Rumput: grid berwarna tidak sekata, terbuka di kawasan kelikir, laluan masuk dan jalan ----
+            const holes = [LOT, [ROAD[1], GATE.z - GATE.half, LOT[0], GATE.z + GATE.half], [ROAD[0], -70, ROAD[1], 70]];
+            const line = (a, b) => [...new Set([...Array.from({ length: 36 }, (_, i) => -70 + i * 4), ...holes.flatMap(h => [h[a], h[b]])])].sort((p, q) => p - q);
+            const patch = (x, z) => 0.5 + 0.25 * Math.sin(x * 0.31 + z * 0.17) + 0.25 * Math.sin(x * 0.13 - z * 0.41 + 2);
+            const xs = line(0, 2), zs = line(1, 3), pos = [], nor = [], uv = [], col = [], A = new THREE.Color(0x5f8a3c).convertSRGBToLinear(), B = new THREE.Color(0x86a24e).convertSRGBToLinear(), C = new THREE.Color();
+            for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
+                const mx = (xs[i] + xs[i + 1]) / 2, mz = (zs[j] + zs[j + 1]) / 2;
+                if (holes.some(h => mx > h[0] && mx < h[2] && mz > h[1] && mz < h[3])) continue;
+                [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]].forEach(([u, v]) => {
+                    const x = xs[i + u], z = zs[j + v];
+                    pos.push(x, 0.04, z); nor.push(0, 1, 0); uv.push(x / 2.6, z / 2.6); C.copy(A).lerp(B, patch(x, z)); col.push(C.r, C.g, C.b);
+                });
+            }
+            const grid = (p, n, t, c, mat) => {
+                const g = new THREE.BufferGeometry();
+                [['position', p, 3], ['normal', n, 3], ['uv', t, 2], ['color', c, 3]].forEach(([k, a, s]) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)));
+                const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
+            };
+            const blades = tileCanvas(512, 512, ctx => {
+                ctx.fillStyle = '#c4c9b4'; ctx.fillRect(0, 0, 512, 512); ctx.lineWidth = 1.6;
+                for (let i = 0; i < 9000; i++) { const x = rnd() * 512, y = rnd() * 512, v = Math.floor(span(135, 255)); ctx.strokeStyle = `rgba(${v},${v},${Math.floor(v * 0.82)},0.55)`; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + span(-5, 5), y - span(4, 11)); ctx.stroke(); }
+            });
+            grid(pos, nor, uv, col, new THREE.MeshStandardMaterial({ map: blades, vertexColors: true, roughness: 0.95, metalness: 0 }));
+
+            // Jalan kampung dan bebendul simen keliling kelikir
+            addMerged([boxGeo(ROAD[0], ROAD[1], -0.02, 0.035, -70, 70)], new THREE.MeshStandardMaterial({ color: 0x3e3f42, roughness: 0.92, metalness: 0 }), scene, false).receiveShadow = true;
+            const K = 0.12, H = 0.10, g1 = GATE.z - GATE.half, g2 = GATE.z + GATE.half;
+            addMerged([boxGeo(LOT[0], LOT[2], 0, H, LOT[1] - K, LOT[1]), boxGeo(LOT[0], LOT[2], 0, H, LOT[3], LOT[3] + K), boxGeo(LOT[2], LOT[2] + K, 0, H, LOT[1] - K, LOT[3] + K),
+                boxGeo(LOT[0] - K, LOT[0], 0, H, LOT[1] - K, g1), boxGeo(LOT[0] - K, LOT[0], 0, H, g2, LOT[3] + K), boxGeo(ROAD[1], LOT[0], 0, H, g1 - K, g1), boxGeo(ROAD[1], LOT[0], 0, H, g2, g2 + K)], matKerb);
+
+            // Tebing tanah merah di luar pagar sisi Master
+            {
+                const p = [], n = [], t = [], c = [], X = i => -24 + i * 1.6, Z = j => 13 + j * 1.1, R1 = new THREE.Color(0x9c5a35).convertSRGBToLinear(), R2 = new THREE.Color(0x6f8442).convertSRGBToLinear();
+                const h = (i, j) => { const e = Math.sin(Math.min(1, j / 5) * Math.PI / 2) * Math.min(1, (9 - j) / 3) * Math.min(1, i / 4, (30 - i) / 4); return 0.02 + 1.7 * e * (0.8 + 0.2 * Math.sin(i * 1.7 + j)); };
+                for (let i = 0; i < 30; i++) for (let j = 0; j < 9; j++) [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]].forEach(([u, v]) => {
+                    const a = i + u, b = j + v, q = new THREE.Vector3((h(a - 1, b) - h(a + 1, b)) / 3.2, 1, (h(a, b - 1) - h(a, b + 1)) / 2.2).normalize();
+                    p.push(X(a), h(a, b), Z(b)); n.push(q.x, q.y, q.z); t.push(X(a) / 2, Z(b) / 2); C.copy(R1).lerp(R2, Math.max(0, Math.min(1, (b - 3.5) / 2.5 + 0.4 * Math.sin(a * 2.1)))); c.push(C.r, C.g, C.b);
+                });
+                grid(p, n, t, c, new THREE.MeshStandardMaterial({ map: speck(256, '#d5d0c8', 700, ['#efe8dc', '#b9b0a4', '#ffffff'], 1, 4), vertexColors: true, roughness: 1, metalness: 0 }));
+            }
+
+            // ---- Pagar dawai hijau, tiang simen dan pintu pagar (terbuka) ----
+            const [fx1, fz1, fx2, fz2] = FENCE, posts = [], rails = [], mesh = [], FH = 1.5;
+            const side = (x1, z1, x2, z2) => {
+                const L = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(L / 2.5)), ux = (x2 - x1) / L, uz = (z2 - z1) / L;
+                for (let i = 0; i <= n; i++) { const x = x1 + ux * L * i / n, z = z1 + uz * L * i / n; posts.push(boxGeo(x - 0.05, x + 0.05, 0, FH + 0.1, z - 0.05, z + 0.05)); }
+                [0.12, FH].forEach(y => rails.push(boxGeo(Math.min(x1, x2) - 0.012, Math.max(x1, x2) + 0.012, y - 0.012, y + 0.012, Math.min(z1, z2) - 0.012, Math.max(z1, z2) + 0.012)));
+                const g = new THREE.PlaneGeometry(L, FH - 0.1), u = g.attributes.uv;
+                for (let i = 0; i < 4; i++) u.setXY(i, u.getX(i) * L / 0.4, u.getY(i) * (FH - 0.1) / 0.4);
+                mesh.push(g.rotateY(-Math.atan2(uz, ux)).translate((x1 + x2) / 2, FH / 2 + 0.06, (z1 + z2) / 2));
+                colliders.push({ x1: Math.min(x1, x2) - 0.06, x2: Math.max(x1, x2) + 0.06, z1: Math.min(z1, z2) - 0.06, z2: Math.max(z1, z2) + 0.06 });
+            };
+            side(fx1, fz1, fx2, fz1); side(fx2, fz1, fx2, fz2); side(fx2, fz2, fx1, fz2); side(fx1, fz2, fx1, g2 + 0.4); side(fx1, g1 - 0.4, fx1, fz1);
+            const wire = tileCanvas(128, 128, ctx => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 128, 128); ctx.fillStyle = '#fff'; for (let i = 0; i < 8; i++) ctx.fillRect(i * 16 + 6, 0, 3, 128); ctx.fillRect(0, 62, 128, 3); ctx.fillRect(0, 126, 128, 2); });
+            addMerged(posts, matKerb);
+            const matWire = new THREE.MeshStandardMaterial({ color: 0x2f5d43, roughness: 0.6, metalness: 0.1 });
+            addMerged(rails, matWire, scene, false);
+            addMerged(mesh, new THREE.MeshStandardMaterial({ color: 0x2f5d43, alphaMap: wire, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.1 }), scene, false);
+            const pillars = [], bars = [];
+            [[g1 - 0.22, -1], [g2 + 0.22, 1]].forEach(([z, s]) => {
+                pillars.push(boxGeo(fx1 - 0.2, fx1 + 0.2, 0, 1.9, z - 0.2, z + 0.2), boxGeo(fx1 - 0.26, fx1 + 0.26, 1.9, 1.98, z - 0.26, z + 0.26), boxGeo(fx1 - 0.25, fx1 + 0.25, 0, 0.18, z - 0.25, z + 0.25));
+                colliders.push({ x1: fx1 - 0.2, x2: fx1 + 0.2, z1: z - 0.2, z2: z + 0.2 });
+                bars.push(boxGeo(fx1 - 0.07, fx1 + 0.07, 1.98, 2.22, z - 0.07, z + 0.07)); SCONCES.push([fx1, 2.10, z]);
+                const gz = s < 0 ? g1 + 0.04 : g2 - 0.04, a = fx1 + 0.24, b = a + 2.35;                                   // daun dibuka ke dalam
+                [0.15, 0.9, 1.6].forEach(y => bars.push(boxGeo(a, b, y - 0.025, y + 0.025, gz - 0.02, gz + 0.02)));
+                for (let i = 0; i <= 19; i++) { const x = a + 0.02 + i * (b - a - 0.04) / 19; bars.push(boxGeo(x - 0.012, x + 0.012, 0.08, 1.68, gz - 0.012, gz + 0.012)); }
+                colliders.push({ x1: a, x2: b, z1: gz - 0.04, z2: gz + 0.04 });
+            });
+            addMerged(pillars, matPillar); addMerged(bars, matBlackFrame);
+
+            // ---- Tumbuhan: satu bentuk dilukis berulang kali (instanced) ----
+            const alpha = (w, h, draw) => { const t = tileCanvas(w, h, ctx => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = ctx.fillStyle = '#fff'; draw(ctx); }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
+            const leafMat = (color, alphaMap) => {
+                const m = new THREE.MeshStandardMaterial({ color, alphaMap, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.75, metalness: 0 });
+                m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal = normal * faceDirection;', '')); };
+                return m;
+            };
+            const frondMap = alpha(512, 128, ctx => {                         // paksi di bawah, anak daun ke atas
+                ctx.fillRect(0, 118, 512, 10);
+                for (let i = 0; i < 46; i++) { const x = 14 + i * 10.6, l = 112 * Math.min(1, 0.35 + i / 10) * Math.min(1, (50 - i) / 14); ctx.lineWidth = 6.2; ctx.beginPath(); ctx.moveTo(x, 122); ctx.quadraticCurveTo(x + l * 0.25, 122 - l * 0.6, x + l * 0.42, 124 - l); ctx.stroke(); }
+            });
+            const sprigMap = alpha(256, 256, ctx => {
+                for (let i = 0; i < 26; i++) { ctx.save(); ctx.translate(span(45, 211), span(45, 211)); ctx.rotate(rnd() * 7); ctx.beginPath(); ctx.ellipse(0, 0, 30, 11, 0, 0, 7); ctx.fill(); ctx.restore(); }
+            });
+            const build = quads => {                                          // quads: [empat titik, empat uv, normal]
+                const p = [], n = [], t = [];
+                quads.forEach(([v, w, q]) => [0, 1, 2, 0, 2, 3].forEach(k => { p.push(...v[k]); t.push(...w[k]); n.push(...(Array.isArray(q[0]) ? q[k] : q)); }));
+                const g = new THREE.BufferGeometry();
+                g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2));
+                return g;
+            };
+            const crown = (y0, count, len, wide, droop, low) => {              // pelepah melengkung, dua sayap daun
+                const quads = [], N = 6;
+                for (let f = 0; f < count; f++) {
+                    const az = f * 2.39996, lift = low + (1.25 - low) * (f / count), L = len * span(0.85, 1.08), ca = Math.cos(az), sa = Math.sin(az), at = s => [ca * L * s * Math.cos(lift * 0.8), y0 + L * (s * Math.sin(lift) - droop * s * s), sa * L * s * Math.cos(lift * 0.8)];
+                    for (let i = 0; i < N; i++) [-1, 1].forEach(e => {
+                        const a = at(i / N), b = at((i + 1) / N), wing = q => [q[0] - sa * wide * e, q[1] - wide * 0.45, q[2] + ca * wide * e], nn = [ca * 0.25 - sa * e * 0.35, 0.85, sa * 0.25 + ca * e * 0.35];
+                        quads.push([[a, b, wing(b), wing(a)], [[i / N, 0.03], [(i + 1) / N, 0.03], [(i + 1) / N, 1], [i / N, 1]], nn]);
+                    });
+                }
+                return quads;
+            };
+            const ball = (cx, cy, cz, R, sq, count, size) => {                 // gumpalan daun; normal menghala keluar supaya lembut
+                const quads = [];
+                for (let i = 0; i < count; i++) {
+                    const y = 1 - 2 * (i + 0.5) / count, r = Math.sqrt(1 - y * y), a = i * 2.39996, d = [r * Math.cos(a), y, r * Math.sin(a)], k = R * span(0.62, 1.0);
+                    const c = new THREE.Vector3(cx + d[0] * k, cy + d[1] * k * sq, cz + d[2] * k), u = new THREE.Vector3(span(-1, 1), span(-1, 1), span(-1, 1)).normalize(), v = new THREE.Vector3(...d).cross(u).normalize().multiplyScalar(size), w = u.addScaledVector(new THREE.Vector3(...d), -u.dot(new THREE.Vector3(...d)) * 0.7).normalize().multiplyScalar(size);
+                    const q = (s, t) => c.clone().addScaledVector(v, s).addScaledVector(w, t).toArray();
+                    quads.push([[q(-1, -1), q(1, -1), q(1, 1), q(-1, 1)], [[0, 0], [1, 0], [1, 1], [0, 1]], [d[0], d[1] * 0.7 + 0.35, d[2]]]);
+                }
+                return quads;
+            };
+            const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
+            const plant = (geo, mat, list, vary = 0.25) => {                   // list: [x, y, z, skala, putaran]
+                const m = new THREE.InstancedMesh(geo, mat, list.length);
+                list.forEach(([x, y, z, s, r], i) => {
+                    m.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(UP, r), new THREE.Vector3(s, s, s)));
+                    if (vary) { const v = 1 - vary * ((Math.sin(x * 12.9 + z * 78.2) + 1) / 2); m.setColorAt(i, tint.setRGB(v, v, v * 0.95)); }
+                });
+                m.frustumCulled = false;
+                scene.add(m);
+            };
+            const shade = tileCanvas(64, 64, ctx => { const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(1, '#000'); ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64); });
+            const blob = new THREE.MeshBasicMaterial({ color: 0x10130c, alphaMap: shade, transparent: true, opacity: 0.55, depthWrite: false });
+            const shadows = (list, r, y) => plant(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), blob, list.map(([x, , z, s]) => [x, y, z, s * r, 0]), 0);
+            const spot = (x, z, s) => [x, 0, z, s, rnd() * 6.28];
+            const matBark = new THREE.MeshStandardMaterial({ color: 0x5b4a3a, roughness: 1, metalness: 0 }), matPale = new THREE.MeshStandardMaterial({ color: 0x8d8476, roughness: 1, metalness: 0 });
+
+            const palms = [[-15, 24, 1], [-9, 27, 1.1], [-3, 24.5, 0.95], [3, 27, 1.1], [9, 25, 1], [15, 28, 1.05], [-21, 28, 1], [-34, -14, 1], [-36, -6, 1.1], [-34, 3, 0.95], [-37, 11, 1.05], [-33, 18, 1], [-35, -23, 1], [-14, -25, 1], [-6, -29, 1.05], [-22, -29, 1], [3, -33, 1]].map(p => spot(...p));
+            const trunk = new THREE.CylinderGeometry(0.26, 0.38, 4.2, 9).translate(0, 2.1, 0);
+            plant(build(crown(4.1, 28, 3.7, 0.52, 0.62, 0.05)), leafMat(0x55793a, frondMap), palms);
+            plant(trunk, matBark, palms, 0.3); shadows(palms, 3.6, 0.06);
+            const trees = [];
+            for (let i = 0; i < 27; i++) { const row = i % 3; trees.push(spot(16.5 + row * 4.6 + span(-1, 1), -19 + Math.floor(i / 3) * 5 + span(-1.4, 1.4), span(0.85, 1.25))); }
+            trees.push(spot(10.4, 10.4, 0.5), spot(-19.5, 10.4, 0.5), spot(-19.5, -14.5, 0.5));
+            plant(build([...ball(0, 5.0, 0, 1.7, 1.0, 62, 0.62), ...ball(1.0, 4.1, 0.5, 1.15, 0.9, 34, 0.55), ...ball(-0.9, 4.3, -0.6, 1.2, 0.9, 34, 0.55)]), leafMat(0x4c7034, sprigMap), trees);
+            plant(mergeGeometries([new THREE.CylinderGeometry(0.09, 0.17, 4.6, 8).translate(0, 2.3, 0), new THREE.CylinderGeometry(0.04, 0.07, 1.6, 6).rotateZ(-0.7).translate(0.5, 3.6, 0.2), new THREE.CylinderGeometry(0.04, 0.07, 1.6, 6).rotateZ(0.7).translate(-0.5, 3.7, -0.3)]), matPale, trees, 0.2);
+            shadows(trees, 2.3, 0.06);
+            const bush = [];
+            for (let z = -13.4; z < 10; z += 1.35) if (Math.abs(z - GATE.z) > GATE.half + 1.0) bush.push(spot(-19.6, z, span(0.8, 1.1)));
+            for (let x = -17.6; x < 11; x += 1.45) bush.push(spot(x, -14.6, span(0.75, 1.05)));
+            plant(build(ball(0, 0.42, 0, 0.58, 0.8, 46, 0.24)), leafMat(0x5c8a3e, sprigMap), bush); shadows(bush, 0.85, 0.055);
+            [[-20.1, -13.9, -19.1, g1 - 0.5], [-20.1, g2 + 0.5, -19.1, 10.0], [-18.0, -15.1, 11.0, -14.1]].forEach(([a, b, c, e]) => colliders.push({ x1: a, z1: b, x2: c, z2: e }));
+
+            // ---- Courtyard: kotak tanaman di dinding batu angin dan dua pasu; mozek lantai kekal ----
+            const cy = PLINTH_H + 0.01 - COURT_DROP, matPot = new THREE.MeshStandardMaterial({ color: 0xe6e3dc, roughness: 0.7, metalness: 0 }), matSoil = new THREE.MeshStandardMaterial({ color: 0x3b2b20, roughness: 1, metalness: 0 });
+            const px = -4.03, pw = 0.36, z1 = -1.05, z2 = 0.95, ph = 0.42, t = 0.035;
+            const pot = (x, z, r, h) => new THREE.LatheGeometry([[0, 0], [r * 0.72, 0], [r, h], [r * 0.9, h], [r * 0.85, h - 0.05], [0, h - 0.05]].map(q => new THREE.Vector2(...q)), 28).translate(x, cy, z);
+            addMerged([boxGeo(px, px + pw, cy, cy + ph, z1, z1 + t), boxGeo(px, px + pw, cy, cy + ph, z2 - t, z2), boxGeo(px, px + t, cy, cy + ph, z1, z2), boxGeo(px + pw - t, px + pw, cy, cy + ph, z1, z2), pot(-3.70, 1.22, 0.20, 0.40), pot(-1.95, 1.20, 0.19, 0.36)], matPot);
+            addMerged([boxGeo(px + t, px + pw - t, cy, cy + ph - 0.05, z1 + t, z2 - t), tubeGeo(0.17, 0.17, 0.01, -3.70, cy + 0.355, 1.22), tubeGeo(0.16, 0.16, 0.01, -1.95, cy + 0.315, 1.20)], matSoil);
+            colliders.push({ x1: px, x2: px + pw, z1, z2 }, { x1: -3.90, x2: -3.50, z1: 1.02, z2: 1.42 }, { x1: -2.14, x2: -1.76, z1: 1.01, z2: 1.39 });
+            const low = [-0.80, -0.42, -0.05, 0.32, 0.70].map((z, i) => [px + 0.18, cy + ph - 0.16, z, 0.42 + 0.05 * (i % 2), i * 1.7]);
+            plant(build(ball(0, 0.42, 0, 0.58, 0.8, 46, 0.24)), leafMat(0x6d9a4a, sprigMap), low, 0.35);
+            plant(build(crown(0.10, 15, 1.0, 0.15, 0.42, 0.55)), leafMat(0x6c9c48, frondMap), [[-3.70, cy + 0.33, 1.22, 1.0, 0.4], [-1.95, cy + 0.30, 1.20, 0.72, 2.0]], 0.1);
+
+            // ---- Kaca lampu tanglung: malap waktu siang, menyala waktu petang & malam ----
+            matLantern = new THREE.MeshBasicMaterial({ color: 0x57544c, toneMapped: false });
+            addMerged(SCONCES.map(([x, y, z]) => boxGeo(x - 0.074, x + 0.074, y - 0.07, y + 0.06, z - 0.074, z + 0.074)), matLantern, scene, false);
+        }
+
+        /* ---- Siang / petang / malam ---- */
+        const TIMES = {
+            siang:  { sun: [16, 25, -18], light: 0xfff1dc, power: 1.55, gain: 1.0, porch: 0, haze: 0xd9e6ee, glass: 0.88, lantern: 0x57544c, out: [1, 1, 1], room: [1, 1, 1],
+                      zenith: [74, 134, 200], middle: [146, 188, 226], edge: [217, 230, 238], soil: [112, 104, 96], cloud: [250, 250, 250] },
+            petang: { sun: [-30, 11, -14], light: 0xffb070, power: 1.60, gain: 1.45, porch: 0.55, haze: 0xeec09a, glass: 0.72, lantern: 0xffd592, out: [1, 0.86, 0.76], room: [1, 0.95, 0.89],
+                      zenith: [78, 96, 146], middle: [196, 150, 146], edge: [238, 192, 154], soil: [92, 78, 68], cloud: [255, 196, 158] },
+            malam:  { sun: [14, 26, 12], light: 0xa9c0ff, power: 0.16, gain: 2.1, porch: 1.0, haze: 0x1c2438, glass: 0.45, lantern: 0xffd592, out: [0.36, 0.40, 0.52], room: [0.98, 0.91, 0.82],
+                      zenith: [7, 11, 26], middle: [13, 19, 40], edge: [28, 36, 56], soil: [12, 12, 16], cloud: [34, 40, 58], stars: 1 }
+        };
+        let timeOfDay = 'siang';
+        const skies = {};
+        function setTimeOfDay(name) {
+            const t = TIMES[timeOfDay = name], hex = c => new THREE.Color(c).convertSRGBToLinear();
+            skies[name] = skies[name] || paintSky(t);
+            skyDome.material.map = skies[name].map; scene.environment = skies[name].env;
+            sun.position.set(...t.sun); sun.color.copy(hex(t.light)); sun.intensity = t.power;
+            scene.background.set(t.haze); scene.fog.color.copy(hex(t.haze));
+            lampTime.gain.value = t.gain; lampTime.porch.value = t.porch;
+            matGlassOut.opacity = t.glass; matLantern.color.copy(hex(t.lantern));
+            document.querySelectorAll('[data-time]').forEach(b => b.classList.toggle('active', b.dataset.time === name));
+        }
+        const auditorLight = [1, 1, 1];
+        function updateAuditorLight(dt) {                       // warna karakter ikut tempat berdiri: bilik berlampu atau luar rumah
+            const s = SPACES[roomAt(player.x, player.z)], to = TIMES[timeOfDay][s && s.lamp ? 'room' : 'out'], k = 1 - Math.exp(-6 * dt);
+            auditorLight.forEach((v, i) => { auditorLight[i] = v + (to[i] - v) * k; });
+            auditor.tint(...auditorLight);
         }
 
         /* ---------------------------------------------------------------------
@@ -1995,7 +2220,11 @@ return { createAuditor, createOrbitCamera, createMotion };
                     from = i; kind = k;
                 }
             }
-            [matApron, matDrain, matKerb, matGround].forEach((m, i) => { addMerged(parts[i], m).castShadow = i === 0 || i === 2; });
+            [matApron, matDrain, matKerb, matGround].forEach((m, i) => {
+                const part = addMerged(parts[i], m);
+                part.castShadow = i === 0 || i === 2;
+                if (i === 3) setTileUV(part, 1, { x: 0, y: 0, z: 0 });
+            });
         }
 
         /* ---------------------------------------------------------------------
@@ -2321,6 +2550,7 @@ return { createAuditor, createOrbitCamera, createMotion };
         }
 
         function addWallSconce(x, y, z) {
+            SCONCES.push([x, y, z]);
             const box = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.14), matSconce);
             box.position.set(x, y, z);
             box.castShadow = true;
@@ -3059,6 +3289,8 @@ hint.innerHTML = walkView === 'third'
             const walls = { value: SPACES.map(s => new THREE.Vector4(...s.wall)) };
             const lamps = { value: SPACES.map(s => new THREE.Vector3(s.lamp, s.ambient, s.bath ? 1 : s.tray ? -1 : 0)) };
             const bathWall = { value: createBathWallTexture() };
+            const porch = [...SCONCES.map(([x, y, z]) => [x < -6 ? x - 0.2 : x, y, z > -6 || x < -6 ? z : z - 0.2]), [1.067, 3.5, -5.65], [-5.65, 3.5, -3.353], [-2.6, 3.0, 0], [6.7, 3.3, -2.78]];
+            const porchAt = { value: porch.map(p => new THREE.Vector3(...p)) };
             const lampAt = { value: SPACES.map(s => new THREE.Vector3(...(s.at || [0, 0]), s.round ? 1 : 0)) };
             const f = v => v.toFixed(4);
             const patch = shader => {
@@ -3068,6 +3300,9 @@ hint.innerHTML = walkView === 'third'
                 shader.uniforms.uLamps = lamps;
                 shader.uniforms.uBathWall = bathWall;
                 shader.uniforms.uLampAt = lampAt;
+                shader.uniforms.uGain = lampTime.gain;
+                shader.uniforms.uPorch = lampTime.porch;
+                shader.uniforms.uSconce = porchAt;
                 shader.vertexShader = 'varying vec3 vCutW;\nvarying vec3 vCutN;\n' + shader.vertexShader.replace('#include <project_vertex>',
                     '#include <project_vertex>\n vCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vCutN = mat3(modelMatrix) * objectNormal;');
                 shader.fragmentShader = `
@@ -3078,6 +3313,9 @@ uniform vec4 uRooms[${N}];
 uniform vec4 uWalls[${N}];
 uniform vec3 uLamps[${N}];
 uniform vec3 uLampAt[${N}];
+uniform float uGain;
+uniform float uPorch;
+uniform vec3 uSconce[${porch.length}];
 #ifdef HOUSE_WALL
 uniform sampler2D uBathWall;
 #endif
@@ -3152,7 +3390,7 @@ float coverageThreshold(vec2 pixel){
         vec3 toLamp = vec3((r.x + r.z) * 0.5, wn.y < -0.5 ? ${f(CEIL_Y - 1.6)} : ${f(CEIL_Y - 0.30)}, (r.y + r.w) * 0.5) - vCutW;
         float d2 = dot(toLamp, toLamp);
         float lit = max(dot(wn, toLamp) / sqrt(d2), 0.0) / (1.0 + 0.30 * d2) + 0.10;  // + pantulan dalam bilik
-        lampLight = vec3(1.0, 0.86, 0.70) * lamp.x * lit * 0.85;
+        lampLight = vec3(1.0, 0.86, 0.70) * lamp.x * lit * 0.85 * uGain;
         if (roughnessFactor < 0.3) {            // kilauan lampu pada mozek berkilat
           vec3 bounce = reflect(normalize(vCutW - cameraPosition), wn);
           if (bounce.y > 0.05) {
@@ -3175,6 +3413,13 @@ float coverageThreshold(vec2 pixel){
       if (wn.y > 0.5) ao = 1.0 - 0.50 * exp(-away / 0.45) * (1.0 - smoothstep(0.1, 0.5, vCutW.y));  // tanah di kaki rumah
       else if (away < 0.8) ao = (1.0 - 0.38 * exp(-max(wp.y, 0.0) / 0.30)) * (1.0 - 0.35 * exp(-(${f(CEIL_Y)} - wp.y) / 0.45)); // kaki dinding & bawah cucur atap
     }
+    if (uPorch > 0.0 && !(inside && lamp.x > 0.0)) {      // lampu tanglung, siling teres, courtyard dan pintu tepi
+      for (int i = 0; i < ${porch.length}; i++) {
+        vec3 toLamp = uSconce[i] - vCutW;
+        float d2 = dot(toLamp, toLamp);
+        lampLight += vec3(1.0, 0.78, 0.52) * uPorch * max(dot(wn, toLamp) / sqrt(d2) + 0.2, 0.0) / (1.0 + 0.9 * d2);
+      }
+    }
     // Cahaya langit dipantul dinding putih sebelum sampai ke dalam: lebih neutral, kurang biru
     float grey = dot(reflectedLight.indirectDiffuse, vec3(0.2126, 0.7152, 0.0722));
     float base = max(dot(material.diffuseColor, vec3(0.2126, 0.7152, 0.0722)), 0.001);
@@ -3187,7 +3432,7 @@ float coverageThreshold(vec2 pixel){
   }`).replace('#include <dithering_fragment>', `#include <dithering_fragment>
   gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.259, 0.282, 0.290), cutEdge);`);
             };
-            scene.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material.onBeforeCompile = patch; });
+            scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.material.isMeshStandardMaterial) o.material.onBeforeCompile = patch; });
         }
 
         function teleportToZone(zone) {
@@ -3283,6 +3528,7 @@ float coverageThreshold(vec2 pixel){
                     ? 'px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-mono'
                     : 'px-2 py-0.5 rounded-md bg-slate-600/40 text-slate-300 text-[10px] font-mono';
             });
+            document.querySelectorAll('[data-time]').forEach(b => b.addEventListener('click', () => setTimeOfDay(b.dataset.time)));
             document.getElementById('curtainPrompt').addEventListener('click', e => { e.currentTarget.blur(); toggleCurtain(); });
             document.getElementById('btnToggleCurtains').addEventListener('click', () => {
                 const to = CURTAINS.some(c => c.want) ? 0 : 1;
@@ -3469,6 +3715,7 @@ float coverageThreshold(vec2 pixel){
             fans.forEach(f => { f.rotation.y -= dt * 2.4; });  // putaran lembut
             updateDoors(dt);
             updateCurtains(dt);
+            updateAuditorLight(dt);
             updateSprites(third);
 
             skyDome.position.copy(camera.position);
