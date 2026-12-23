@@ -83,3 +83,70 @@ Bahagian ini akan dikemas kini selepas Fasa 1 siap dan disemak berbanding keadaa
 | Posisi & saiz sebenar pintu / tingkap / gril | Mengikut pelan `1:100` | *Belum diisi* | Pending |
 | Courtyard (terbuka ke langit / berbumbung / berpagar) | Mengikut pelan | *Belum diisi* | Pending |
 | Kemasan lantai, warna cat & kelengkapan kekal (kabinet, tandas) | *Plain* | *Belum diisi* | Pending |
+
+---
+
+## 6. Pelan Realistik (Cadangan, 23 Disember 2026)
+
+**Matlamat**: rumah kelihatan seperti rumah sebenar semasa auditor berjalan di dalamnya, tanpa mengubah susun atur dan masih lancar pada telefon.
+
+**Keadaan sekarang**: dinding putih terlebih cahaya sehingga bucu hilang; siling, lantai dan dinding satu warna rata; tiada lampu dalaman, perabot atau persekitaran luar.
+
+### Peringkat 0 — Betulkan ukuran dahulu
+Kemasan yang dibuat atas ukuran salah perlu dibuat semula. Percanggahan yang ditemui:
+
+| Ruang | Label dalam model | Jadual Bahagian 3 | Geometri model sebenar |
+|---|---|---|---|
+| Dining (lebar) | 3658 | 3658 | 4267 |
+| Family Area (lebar) | 3048 | 3048 | 4267 |
+| Kitchen (panjang) | 3658 | 2438 | 3658 |
+| Panjang keseluruhan | 12192 | 12182 | 11887 (Terrace 2 ke belakang Bedroom 2) |
+
+- [ ] Sahkan ukuran sebenar, kemudian selaraskan geometri, label dan jadual.
+- [ ] Isi jadual Bahagian 5 (siling, paras lantai, pintu, tingkap).
+
+### Peringkat 1 — Cahaya & warna (kesan terbesar, tanpa fail tambahan)
+- [ ] Betulkan pengurusan warna (sRGB → linear) dan guna *tone mapping* ACES supaya putih tidak terbakar.
+- [ ] Langit bergradien sebagai sumber cahaya persekitaran dan pantulan kaca/lantai.
+- [ ] Imbangkan matahari, bayang lembut, dan lampu siling hangat di setiap bilik.
+- [ ] Bayang sentuhan di sudut dinding-lantai dan bawah perabot.
+- **Siap bila**: bucu dinding jelas di luar dan dalam; tiada kawasan putih kosong yang besar.
+
+### Peringkat 2 — Bahan & kemasan
+- [ ] Lantai: jubin ruang utama, jubin anti-licin bilik air, kemasan bilik tidur, simen kaki lima, rumput courtyard.
+- [ ] Dinding cat bertekstur halus; jubin dinding bilik air dan dapur.
+- [ ] Bumbung genting, kaca, bingkai logam dan pintu keselamatan ikut gambar rumah.
+- **Siap bila**: warna dan saiz jubin sepadan dengan gambar rumah sebenar.
+
+### Peringkat 3 — Perincian binaan
+- [ ] Siling sebenar, kornis dan skirting (siling disorok dalam pandangan auditor, seperti bumbung sekarang).
+- [ ] Daun pintu bilik yang terbuka sendiri, tombol, ambang; gril tingkap.
+- [ ] Suis, soket, lampu, kipas siling; longkang dan paip hujan.
+
+### Peringkat 4 — Kelengkapan & perabot
+- [ ] Tetap: kabinet dapur, sinki, dapur masak, tandas, singki, pancuran.
+- [ ] Boleh alih: sofa, meja makan, katil, almari, langsir. Butang **Tunjuk / Sorok Perabot**.
+- [ ] Perabot turut ada perlanggaran, dan laluan ke setiap bilik kekal terbuka.
+
+### Peringkat 5 — Persekitaran luar
+- [ ] Rumput, jalan masuk, pagar, pokok ringkas; tanaman di courtyard.
+- [ ] Pilihan waktu siang / petang / malam.
+
+### Peringkat 6 — Prestasi & semakan akhir
+- [ ] Sasaran: 30 fps ke atas pada telefon sederhana; muat turun bawah 10 MB.
+- [ ] Gabung objek statik, mampatkan tekstur, tahap kualiti rendah untuk telefon.
+- [ ] Bandingkan setiap ruang sebelah-menyebelah dengan gambar sebenar.
+
+### Kekangan teknikal
+- Kekal dengan Three.js r128; bahan baharu mesti melalui `applyCutaway()` supaya dinding masih terbuka di hadapan kamera.
+- Auditor kekal gaya *low-poly* asal adaf-x; hanya rumah yang dijadikan realistik.
+- Peringkat 1 boleh kekal dalam satu fail. Tekstur gambar dan model perabot (Peringkat 2 dan 4) memerlukan folder `assets/`, dan ketika itu `index.html` perlu dibuka melalui laman web atau server, bukan klik dua kali.
+- Guna aset berlesen CC0 sahaja; rekod sumbernya.
+
+### Diperlukan daripada pemilik rumah
+1. Ukuran sebenar bagi empat baris dalam jadual Peringkat 0, dan tinggi siling.
+2. Gambar setiap bilik dari dua sudut bertentangan, waktu siang.
+3. Gambar luar empat sisi, dan gambar dekat lantai, pintu, tingkap serta gril.
+4. Pilihan perabot: ikut perabot sebenar, atau contoh umum.
+
+**Urutan cadangan**: Peringkat 1 boleh dimulakan segera kerana tidak bergantung pada ukuran atau gambar. Peringkat 0 berjalan serentak sebaik ukuran diterima, dan mesti siap sebelum Peringkat 2.

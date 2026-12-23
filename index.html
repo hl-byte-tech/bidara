@@ -890,6 +890,7 @@ return { createAuditor, createOrbitCamera, createMotion };
         // Quick Teleport Zones (aligned 100% with CAD floor plan 12497 x 12192 mm)
         const ZONES = [
             { id: 'overview',  label: 'Luar (Depan)',    dims: '12.497 × 12.192 m (41\' × 40\')',       mode: 'orbit', pos: [11.5, 8.2, -16.5], target: [0.0, 2.0, 0.0] },
+            { id: 'entrance',  label: 'Pintu Depan',     dims: 'Mula walkthrough • Tangga Terrace 2',  mode: 'walk',  pos: [0.45, 0, -8.6], yaw: Math.PI, pitch: 0.05 },
             { id: 'living',    label: 'Living',          dims: '3.658 × 3.658 m (12\'-0" × 12\'-0")', mode: 'walk',  pos: [-2.90, 0, -3.35], yaw: -Math.PI * 0.55, pitch: -0.02 },
             { id: 'dining',    label: 'Dining',          dims: '3.658 × 3.658 m (12\'-0" × 12\'-0")', mode: 'walk',  pos: [0.80, 0, -3.35],  yaw: Math.PI, pitch: -0.02 },
             { id: 'kitchen',   label: 'Kitchen',         dims: '3.048 × 3.658 m (10\'-0" × 12\'-0")', mode: 'walk',  pos: [4.72, 0, -3.35],  yaw: Math.PI * 0.25, pitch: -0.02 },
@@ -961,6 +962,7 @@ return { createAuditor, createOrbitCamera, createMotion };
 
             buildZoneButtons();
             bindEvents();
+            teleportToZone(ZONES.find(z => z.id === 'entrance')); // masuk terus ke walkthrough bersama auditor
 
             animate();
         }
@@ -1961,7 +1963,7 @@ float coverageThreshold(vec2 pixel){
             });
 
             document.getElementById('btnOrbitMode').addEventListener('click', () => teleportToZone(ZONES[0]));
-            document.getElementById('btnWalkMode').addEventListener('click', () => teleportToZone(ZONES.find(z => z.id === 'dining')));
+            document.getElementById('btnWalkMode').addEventListener('click', () => teleportToZone(ZONES.find(z => z.id === 'entrance')));
             document.getElementById('btnResetCamera').addEventListener('click', () => teleportToZone(ZONES[0]));
 
             document.getElementById('btnToggleRoof').addEventListener('click', () => {
