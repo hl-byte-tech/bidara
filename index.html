@@ -2271,6 +2271,7 @@ return { createAuditor, createOrbitCamera, createMotion };
             const bW = document.getElementById('btnWalkMode');
             const dpad = document.getElementById('mobileDpad');
             const hint = document.getElementById('hintText');
+            document.getElementById('zoneInfoBar').style.left = mode === 'orbit' ? '' : '156px';   // di kanan butang arah
 
             if (mode === 'orbit') {
                 bO.classList.add('active');
@@ -2380,13 +2381,18 @@ hint.innerHTML = walkView === 'third'
             });
         }
 
-        // Label tidak boleh menutup auditor: kecilkan, dan sorok yang berdekatan dengannya
+        // Label tidak boleh menutup auditor: kecilkan, dan sorok yang berdekatan dengannya.
+        // Orang pertama: hanya label ruang tempat berdiri, supaya label ruang lain tidak menembusi dinding
         function updateSprites(third) {
+            const first = currentMode === 'walk' && !third;
+            const spaceAt = (x, z) => SPACES.findIndex(s => x >= s.r[0] && x <= s.r[2] && z >= s.r[1] && z <= s.r[3]);
+            const here = first ? spaceAt(player.x, player.z) : -1;
             [labelsGroup, dimensionsGroup].forEach(group => group.children.forEach(o => {
                 if (!o.isSprite) return;
                 if (!o.userData.size) o.userData.size = o.scale.clone();
                 o.scale.copy(o.userData.size).multiplyScalar(third ? 0.5 : 1);
-                o.visible = !third || Math.hypot(o.position.x - player.x, o.position.z - player.z) > 1.8;
+                const away = Math.hypot(o.position.x - player.x, o.position.z - player.z);
+                o.visible = third ? away > 1.8 : !first || (away > 1.3 && spaceAt(o.position.x, o.position.z) === here);
             }));
         }
 
