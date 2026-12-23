@@ -1,0 +1,8 @@
+{
+  "hosting": {
+    "site": "jomcuba",
+    "public": ".",
+    "ignore": ["firebase.json", "**/.*", "**/.*/**", "**/*.md", "**/*.log", "**/node_modules/**"],
+    "headers": [{ "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
+  }
+}
