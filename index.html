@@ -168,7 +168,7 @@
         <span class="w-2.5 h-2.5 rounded-full bg-blue-400"></span>
         <div>
             <div id="currentZoneName" class="text-xs font-semibold text-white">Luar (Depan)</div>
-            <div id="currentZoneDims" class="text-[10px] font-mono text-slate-300">12.497 × 12.182 m (41'-0" × 40'-0") • Kaki 5 rata Y=0.0m</div>
+            <div id="currentZoneDims" class="text-[10px] font-mono text-slate-300">12.497 × 12.192 m (41'-0" × 40'-0") • Kaki 5 rata Y=0.0m</div>
         </div>
     </div>
 
@@ -746,7 +746,7 @@ function createOrbitCamera(homeYaw=0.45){
    if(turn||!direction)return;
    begin(yaw+Math.sign(direction)*quarter);
   },
-  drag(dx,dy){if(turn){turn=null;goal=yaw;}goal-=dx;pitch=Math.max(.4,Math.min(.95,pitch+dy));},
+  drag(dx,dy){if(turn){turn=null;goal=yaw;}goal-=dx;pitch=Math.max(-1.1,Math.min(.95,pitch+dy));},
   zoom(factor){if(turn){turn=null;goal=yaw;}distance=Math.max(2.8,Math.min(5,distance*factor));},
   center(){begin(homeYaw+Math.round((yaw-homeYaw)/(Math.PI*2))*Math.PI*2,.62,3.8);},
   reset(){yaw=goal=homeYaw;pitch=.62;distance=3.8;focus=null;turn=null;},
@@ -880,26 +880,30 @@ return { createAuditor, createOrbitCamera, createMotion };
         const colliders = [];    // {x1,z1,x2,z2} dinding, tingkap & tiang
         const stairs = [];       // tangga luar
         const autoDoors = [];    // pintu keselamatan yang terbuka bila didekati
-        const cutaway = { value: new THREE.Vector4(0, 0, 0, 0) }; // x, z, paras potong, aktif
+        const cutaway = { value: new THREE.Vector4(0, 0, 0, 0) }; // x, z, paras bawah, paras atas (0 = tidak aktif)
         let walkView = 'third';  // 'third' = ikut auditor, 'first' = mata auditor
         let auditor, motion, orbitCam;
 
         // Shared Materials
-        let matWallExt, matWallGrooved, matWallTrim, matPillar, matBlackFrame, matGlass, matRoof, matRoofRidge, matGround, matApron, matDrain, matStepTile, matSconce;
+        let matWallExt, matWallGrooved, matWallTrim, matPillar, matBlackFrame, matGlass, matRoof, matRoofRidge, matRoofWhite, matGround, matApron, matDrain, matStepTile, matSconce;
 
-        // Quick Teleport Zones (aligned 100% with CAD floor plan 12497 x 12192 mm)
+        // Paksi: berdiri di luar pintu utama menghadap ke dalam (+Z), kiri = +X dan kanan = -X.
+        // Rumah sebenar ialah cermin pelan: Living di kanan (-X), Kitchen di kiri (+X). Ukuran & bukaan ikut pelan.
+        const COURT_DROP = 0.30; // lantai courtyard lebih rendah (anggaran, belum diukur)
+
+        // Quick Teleport Zones (pelan 12497 x 12192 mm)
         const ZONES = [
             { id: 'overview',  label: 'Luar (Depan)',    dims: '12.497 × 12.192 m (41\' × 40\')',       mode: 'orbit', pos: [11.5, 8.2, -16.5], target: [0.0, 2.0, 0.0] },
-            { id: 'entrance',  label: 'Pintu Depan',     dims: 'Mula walkthrough • Tangga Terrace 2',  mode: 'walk',  pos: [0.45, 0, -8.6], yaw: Math.PI, pitch: 0.05 },
-            { id: 'living',    label: 'Living',          dims: '3.658 × 3.658 m (12\'-0" × 12\'-0")', mode: 'walk',  pos: [-2.90, 0, -3.35], yaw: -Math.PI * 0.55, pitch: -0.02 },
-            { id: 'dining',    label: 'Dining',          dims: '3.658 × 3.658 m (12\'-0" × 12\'-0")', mode: 'walk',  pos: [0.80, 0, -3.35],  yaw: Math.PI, pitch: -0.02 },
-            { id: 'kitchen',   label: 'Kitchen',         dims: '3.048 × 3.658 m (10\'-0" × 12\'-0")', mode: 'walk',  pos: [4.72, 0, -3.35],  yaw: Math.PI * 0.25, pitch: -0.02 },
+            { id: 'entrance',  label: 'Pintu Depan',     dims: 'Mula walkthrough • Tangga Terrace 2',  mode: 'walk',  pos: [1.067, 0, -8.6], yaw: Math.PI, pitch: 0.05 },
+            { id: 'living',    label: 'Living',          dims: '3.962 × 3.658 m (13\'-0" × 12\'-0")', mode: 'walk',  pos: [-3.05, 0, -3.35],  yaw: -Math.PI * 0.55, pitch: -0.02 },
+            { id: 'dining',    label: 'Dining',          dims: '4.267 × 3.658 m (14\'-0" × 12\'-0")', mode: 'walk',  pos: [1.067, 0, -3.35], yaw: Math.PI, pitch: -0.02 },
+            { id: 'kitchen',   label: 'Kitchen',         dims: '3.048 × 3.658 m (10\'-0" × 12\'-0")', mode: 'walk',  pos: [4.72, 0, -3.35], yaw: Math.PI * 0.25, pitch: -0.02 },
             { id: 'courtyard', label: 'Courtyard',       dims: '3.048 × 3.048 m (10\'-0" × 10\'-0") • Terbuka', mode: 'walk', pos: [-2.59, 0, 0.0], yaw: -Math.PI / 2, pitch: 0.22 },
-            { id: 'family',    label: 'Family Area',     dims: '3.048 × 3.048 m (10\'-0" × 10\'-0")', mode: 'walk',  pos: [0.80, 0, 0.0],    yaw: 0, pitch: -0.02 },
-            { id: 'master',    label: 'Master Bedroom',  dims: '3.658 × 3.353 m (12\'-0" × 11\'-0")', mode: 'walk',  pos: [-4.42, 0, 3.20],  yaw: Math.PI * 0.85, pitch: -0.02 },
-            { id: 'bed2',      label: 'Bedroom 2',       dims: '3.048 × 3.048 m (10\'-0" × 10\'-0")', mode: 'walk',  pos: [0.46, 0, 4.27],   yaw: Math.PI, pitch: -0.02 },
-            { id: 'bed3',      label: 'Bedroom 3',       dims: '3.048 × 3.353 m (10\'-0" × 11\'-0")', mode: 'walk',  pos: [4.72, 0, 3.20],   yaw: Math.PI * 0.85, pitch: -0.02 },
-            { id: 'bed4',      label: 'Bedroom 4',       dims: '3.048 × 3.048 m (10\'-0" × 10\'-0")', mode: 'walk',  pos: [4.72, 0, 0.0],    yaw: Math.PI / 2, pitch: -0.02 }
+            { id: 'family',    label: 'Family Area',     dims: '4.267 × 3.048 m (14\'-0" × 10\'-0")', mode: 'walk',  pos: [1.067, 0, 0.0],  yaw: 0, pitch: -0.02 },
+            { id: 'master',    label: 'Master Bedroom',  dims: '3.658 × 3.353 m (12\'-0" × 11\'-0")', mode: 'walk',  pos: [-4.42, 0, 3.20],   yaw: Math.PI * 0.85, pitch: -0.02 },
+            { id: 'bed2',      label: 'Bedroom 2',       dims: '3.048 × 3.353 m (10\'-0" × 11\'-0")', mode: 'walk',  pos: [0.457, 0, 4.42], yaw: Math.PI, pitch: -0.02 },
+            { id: 'bed3',      label: 'Bedroom 3',       dims: '3.048 × 3.353 m (10\'-0" × 11\'-0")', mode: 'walk',  pos: [4.72, 0, 3.20],  yaw: Math.PI * 0.85, pitch: -0.02 },
+            { id: 'bed4',      label: 'Bedroom 4',       dims: '3.048 × 3.048 m (10\'-0" × 10\'-0")', mode: 'walk',  pos: [4.72, 0, 0.0],   yaw: Math.PI / 2, pitch: -0.02 }
         ];
 
         function init() {
@@ -930,7 +934,7 @@ return { createAuditor, createOrbitCamera, createMotion };
             orbitControls.maxPolarAngle = Math.PI / 2 - 0.02;
             orbitControls.minDistance = 2.5;
             orbitControls.maxDistance = 48;
-            orbitControls.target.set(-0.4, 2.0, -0.2);
+            orbitControls.target.set(0.0, 2.0, 0.0);
             orbitControls.update();
 
             setupLights();
@@ -990,32 +994,42 @@ return { createAuditor, createOrbitCamera, createMotion };
             return tex;
         }
 
-        function createRoofTileTexture() {
-            const c = document.createElement('canvas');
-            c.width = 256;
-            c.height = 256;
-            const ctx = c.getContext('2d');
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(0, 0, 256, 256);
-            // Horizontal tile courses
-            for (let y = 0; y < 256; y += 32) {
-                ctx.fillStyle = (y / 32) % 2 === 0 ? '#2f3b4c' : '#3a4659';
-                ctx.fillRect(0, y, 256, 30);
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
-                ctx.fillRect(0, y + 28, 256, 4);
-                // Vertical ridge waves
-                for (let x = 0; x < 256; x += 24) {
-                    ctx.fillStyle = 'rgba(255,255,255,0.06)';
-                    ctx.fillRect(x, y, 6, 28);
-                    ctx.fillStyle = 'rgba(0,0,0,0.18)';
-                    ctx.fillRect(x + 14, y, 4, 28);
+        // Genting konkrit bergelombang: satu ubin = 0.30 m lebar x 0.34 m tinggi. Lukisan 4 x 4 ubin.
+        function createRoofTileTextures() {
+            const N = 512, T = N / 4;
+            const make = draw => {
+                const c = document.createElement('canvas');
+                c.width = c.height = N;
+                draw(c.getContext('2d'));
+                const t = new THREE.CanvasTexture(c);
+                t.wrapS = t.wrapT = THREE.RepeatWrapping;
+                t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+                return t;
+            };
+            const tone = [0, 5, -4, 3, -3, 4, -5, 2, 4, -2, 3, -4, -3, 5, 0, -2];
+            const paint = (ctx, shade) => {
+                for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) {
+                    for (let x = 0; x < T; x++) {
+                        ctx.fillStyle = shade((x + 0.5) / T, tone[r * 4 + q]);
+                        ctx.fillRect(q * T + x, r * T, 1, T);
+                    }
+                    // Bibir bawah ubin dan bayang pada ubin di bawahnya
+                    const g = ctx.createLinearGradient(0, r * T, 0, r * T + 22);
+                    g.addColorStop(0, 'rgba(0,0,0,0.75)');
+                    g.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = g;
+                    ctx.fillRect(q * T, r * T, T, 22);
                 }
-            }
-            const tex = new THREE.CanvasTexture(c);
-            tex.wrapS = THREE.RepeatWrapping;
-            tex.wrapT = THREE.RepeatWrapping;
-            tex.repeat.set(4, 3);
-            return tex;
+            };
+            // Profil: gelung bulat lebar + lurah
+            const wave = u => 0.5 - 0.5 * Math.cos(u * Math.PI * 2);
+            const map = make(ctx => paint(ctx, (u, k) => {
+                const v = Math.round(62 + 34 * wave(u) + k);
+                return `rgb(${v},${v - 2},${v + 3})`;
+            }));
+            map.encoding = THREE.sRGBEncoding;
+            const bump = make(ctx => paint(ctx, u => { const v = Math.round(50 + 200 * wave(u)); return `rgb(${v},${v},${v})`; }));
+            return { map, bump };
         }
 
         function setupLights() {
@@ -1045,7 +1059,7 @@ return { createAuditor, createOrbitCamera, createMotion };
 
         function setupMaterials() {
             const groovedTex = createGroovedWallTexture();
-            const roofTex = createRoofTileTexture();
+            const roofTex = createRoofTileTextures();
 
             matWallExt     = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.82, metalness: 0.02 });
             matWallGrooved = new THREE.MeshStandardMaterial({ map: groovedTex, color: 0xffffff, roughness: 0.82, metalness: 0.02 });
@@ -1053,8 +1067,9 @@ return { createAuditor, createOrbitCamera, createMotion };
             matPillar     = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.60, metalness: 0.04 });
             matBlackFrame = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.42, metalness: 0.38 });
             matGlass      = new THREE.MeshPhysicalMaterial({ color: 0x0f172a, transparent: true, opacity: 0.50, roughness: 0.1, metalness: 0.2 });
-            matRoof       = new THREE.MeshStandardMaterial({ map: roofTex, color: 0xffffff, roughness: 0.68, metalness: 0.15 });
-            matRoofRidge  = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.25 });
+            matRoof       = new THREE.MeshStandardMaterial({ map: roofTex.map, bumpMap: roofTex.bump, bumpScale: 0.02, roughness: 0.78, metalness: 0.05 });
+            matRoofWhite  = new THREE.MeshStandardMaterial({ color: 0xe8ebef, roughness: 0.85, metalness: 0 });
+            matRoofRidge  = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x6d6b70).convertSRGBToLinear(), roughness: 0.75, metalness: 0.05 });
             matGround     = new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.96, metalness: 0.0 });
             matApron      = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.88, metalness: 0.0 });
             matDrain      = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.90, metalness: 0.0 });
@@ -1086,7 +1101,7 @@ return { createAuditor, createOrbitCamera, createMotion };
 
             // Front Terrace 2 flat apron extension
             const apronT2 = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.02, 3.0), matApron);
-            apronT2.position.set(0.46, 0.01, -5.8);
+            apronT2.position.set(1.067, 0.01, -5.8);
             apronT2.receiveShadow = true;
             scene.add(apronT2);
 
@@ -1100,14 +1115,14 @@ return { createAuditor, createOrbitCamera, createMotion };
         /* ---------------------------------------------------------------------
            2. 3 FT PLINTH FOUNDATION & ROOM FLOORS (Y = 0.0 m -> Y = 0.9144 m)
            --------------------------------------------------------------------- */
-        function addPlinthBox(x1, z1, x2, z2) {
+        function addPlinthBox(x1, z1, x2, z2, height = PLINTH_H) {
             const w = Math.abs(x2 - x1);
             const d = Math.abs(z2 - z1);
             const cx = (x1 + x2) / 2;
             const cz = (z1 + z2) / 2;
 
-            const body = new THREE.Mesh(new THREE.BoxGeometry(w, PLINTH_H, d), matWallExt);
-            body.position.set(cx, PLINTH_H / 2, cz);
+            const body = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), matWallExt);
+            body.position.set(cx, height / 2, cz);
             body.castShadow = true;
             body.receiveShadow = true;
             scene.add(body);
@@ -1118,7 +1133,7 @@ return { createAuditor, createOrbitCamera, createMotion };
             scene.add(skirtBot);
 
             const skirtTop = new THREE.Mesh(new THREE.BoxGeometry(w + 0.10, 0.12, d + 0.10), matWallTrim);
-            skirtTop.position.set(cx, PLINTH_H - 0.06, cz);
+            skirtTop.position.set(cx, height - 0.06, cz);
             scene.add(skirtTop);
         }
 
@@ -1135,36 +1150,50 @@ return { createAuditor, createOrbitCamera, createMotion };
         }
 
         function buildPlinthAndFloors() {
-            // Exact CAD plan coordinates (12.497m x 12.192m):
-            // Z: -6.096 (T2 front), -5.182 (Top ext, 3' T2), -1.524 (Living/Kitchen bottom, 12'),
-            //    +1.524 (Courtyard/Family/Bed4 bottom, 10'), +2.743 (Bath1/Bed2/Bath2 front, 4' hall),
-            //    +4.877 (Master/Bath1/Bath2/Bed3 rear, 7' baths / 11' Master), +5.791 (Bed2 rear, 10' Bed2 = 3' proj)
-            addPlinthBox(-4.7245, -5.182,  6.2485, -1.524);  // Top row: Living + Dining + Kitchen
-            addPlinthBox(-4.1145, -1.524,  6.2485,  1.524);  // Middle row: Courtyard (10'x10') + Family + Bed 4
-            addPlinthBox(-6.2485,  1.524,  6.2485,  4.877);  // Bottom row: Master + Bath 1 + Bed 2 + Bath 2 + Bed 3
-            addPlinthBox(-1.0665,  4.877,  1.9815,  5.791);  // Bedroom 2 projecting rear bay (914mm / 3')
-            addPlinthBox(-6.5535, -4.572, -4.7245, -2.134);  // Terrace 1 (6'-0" x 8'-0")
-            addPlinthBox(-1.3720, -6.096,  2.2870, -5.182);  // Terrace 2 (12'-0" x 3'-0")
+            // Garisan pelan (m). X: -6.2485 Master | -5.0295 Living (4') | -4.1145 Courtyard (3') | -2.5905 Bath 1 (5')
+            //   | -1.0665 Family (5') | 1.9815 Bed 2 (10') | 3.2005 Kitchen (4') | 6.2485 (10')
+            // Z: -6.096 Terrace 2 | -5.182 (3') | -1.524 (12') | 1.524 (10') | 2.743 (4') | 4.877 (7') | 6.096 Bed 2 (4')
+            const courtY = PLINTH_H - COURT_DROP;
+            addPlinthBox(6.2485, -5.182,  -5.0295, -1.524);  // Living + Dining + Kitchen
+            addPlinthBox(6.2485, -1.524,  -1.0665,  1.524);  // Family + Bedroom 4
+            addPlinthBox( -1.0665, -1.524,  -4.1145,  1.524, courtY); // Courtyard (lebih rendah)
+            addPlinthBox(6.2485,  1.524,  -6.2485,  4.877);  // Master + Bath 1 + Bed 2 + Bath 2 + Bed 3
+            addPlinthBox(1.9815,  4.877,  -1.0665,  6.096);  // Bedroom 2 menonjol 1219 mm (4')
+            addPlinthBox( -5.0295, -4.572,  -6.2485, -2.134);  // Terrace 1 (4' x 8')
+            addPlinthBox(2.2860, -6.096,  -0.1520, -5.182);  // Terrace 2 (8' x 3')
 
-            // Top / Front Row
-            addFloorSlab(-6.5535, -4.572, -4.7245, -2.134, 0x334155);  // Terrace 1
-            addFloorSlab(-4.7245, -5.182, -1.0665, -1.524, 0xf1f5f9);  // Living (12'-0" x 12'-0")
-            addFloorSlab(-1.3720, -6.096,  2.2870, -5.182, 0x334155);  // Terrace 2 (12'-0" x 3'-0")
-            addFloorSlab(-1.0665, -5.182,  3.2005, -1.524, 0xe2e8f0);  // Dining (12'-0" x 12'-0" + passage)
-            addFloorSlab( 3.2005, -5.182,  6.2485, -1.524, 0xcbd5e1);  // Kitchen (10'-0" x 12'-0")
+            // Barisan depan
+            addFloorSlab( -5.0295, -4.572,  -6.2485, -2.134, 0x334155);  // Terrace 1
+            addFloorSlab( -1.0665, -5.182,  -5.0295, -1.524, 0xf1f5f9);  // Living (13' x 12')
+            addFloorSlab(2.2860, -6.096,  -0.1520, -5.182, 0x334155);  // Terrace 2
+            addFloorSlab(3.2005, -5.182,  -1.0665, -1.524, 0xe2e8f0);  // Dining (14' x 12')
+            addFloorSlab(6.2485, -5.182, 3.2005, -1.524, 0xcbd5e1);  // Kitchen (10' x 12')
 
-            // Middle Row
-            addFloorSlab(-4.1145, -1.524, -1.0665,  1.524, 0x4ade80, -0.01); // Courtyard (10'-0" x 10'-0", open to sky)
-            addFloorSlab(-1.0665, -1.524,  3.2005,  2.743, 0xf8fafc);         // Family Area + 4' Hallway
-            addFloorSlab(-2.5905,  1.524, -1.0665,  2.743, 0xf8fafc);         // 4' Hallway in front of Bath 1 & Master
-            addFloorSlab( 3.2005, -1.524,  6.2485,  1.524, 0xfef3c7);         // Bedroom 4 (10'-0" x 10'-0")
+            // Barisan tengah
+            addFloorSlab( -1.0665, -1.524,  -4.1145,  1.524, 0x4ade80, -COURT_DROP); // Courtyard (10' x 10')
+            addFloorSlab(3.2005, -1.524,  -1.0665,  2.743, 0xf8fafc);  // Family Area + laluan 4'
+            addFloorSlab( -1.0665,  1.524,  -2.5905,  2.743, 0xf8fafc);  // Ruang masuk Master, depan Bath 1
+            addFloorSlab(6.2485, -1.524, 3.2005,  1.524, 0xfef3c7);  // Bedroom 4 (10' x 10')
 
-            // Bottom / Rear Row
-            addFloorSlab(-6.2485,  1.524, -2.5905,  4.877, 0xfef3c7);  // Master Bedroom (12'-0" x 11'-0")
-            addFloorSlab(-2.5905,  2.743, -1.0665,  4.877, 0x475569);  // Bath 1 (5'-0" x 7'-0")
-            addFloorSlab(-1.0665,  2.743,  1.9815,  5.791, 0xfef3c7);  // Bedroom 2 (10'-0" x 10'-0")
-            addFloorSlab( 1.9815,  2.743,  3.2005,  4.877, 0x475569);  // Bath 2 (4'-0" x 7'-0")
-            addFloorSlab( 3.2005,  1.524,  6.2485,  4.877, 0xfef3c7);  // Bedroom 3 (10'-0" x 11'-0")
+            // Barisan belakang
+            addFloorSlab( -2.5905,  1.524,  -6.2485,  4.877, 0xfef3c7);  // Master Bedroom (12' x 11')
+            addFloorSlab( -1.0665,  2.743,  -2.5905,  4.877, 0x475569);  // Bath 1 (5' x 7')
+            addFloorSlab(1.9815,  2.743,  -1.0665,  6.096, 0xfef3c7);  // Bedroom 2 (10' x 11')
+            addFloorSlab(3.2005,  2.743, 1.9815,  4.877, 0x475569);  // Bath 2 (4' x 7')
+            addFloorSlab(6.2485,  1.524, 3.2005,  4.877, 0xfef3c7);  // Bedroom 3 (10' x 11')
+
+            // Dua anak tangga courtyard sepanjang dinding Family Area
+            for (let i = 0; i < 2; i++) {
+                const top = PLINTH_H + 0.01 - (i + 1) * COURT_DROP / 3;
+                const tread = new THREE.Mesh(new THREE.BoxGeometry(0.28, top, 3.0), matStepTile);
+                tread.position.set(-1.0665 - 0.28 * (i + 0.5), top / 2, 0);
+                tread.receiveShadow = true;
+                scene.add(tread);
+            }
+            // Tapak parapet di atas lantai courtyard yang rendah
+            const curb = new THREE.Mesh(new THREE.BoxGeometry(WALL_T, PLINTH_H, 3.048), matWallExt);
+            curb.position.set(-4.1145, PLINTH_H / 2, 0);
+            scene.add(curb);
         }
 
         /* ---------------------------------------------------------------------
@@ -1195,12 +1224,9 @@ return { createAuditor, createOrbitCamera, createMotion };
         }
 
         function buildStairs() {
-            // Terrace 2 (Front/Top main arched portico): descend outward toward -Z
-            createOutwardStairs(5, 2.35, 1.35, PLINTH_H, 0.4575, -6.096, 0, -1);
-            // Terrace 1 (Left side portico): descend outward toward -X
-            createOutwardStairs(5, 2.10, 1.35, PLINTH_H, -6.5535, -3.353, -1, 0);
-            // Right side Kitchen exit door stairs: descend outward toward +X
-            createOutwardStairs(4, 1.15, 0.95, PLINTH_H, 6.2485, -2.78, 1, 0);
+            createOutwardStairs(5, 2.35, 1.35, PLINTH_H, 1.067, -6.096, 0, -1);  // Terrace 2 (pintu utama)
+            createOutwardStairs(5, 2.10, 1.35, PLINTH_H, -6.2485, -3.353, -1, 0);   // Terrace 1
+            createOutwardStairs(4, 1.15, 0.95, PLINTH_H, 6.2485, -2.78, 1, 0);  // Pintu tepi Kitchen
         }
 
         /* ---------------------------------------------------------------------
@@ -1248,7 +1274,7 @@ return { createAuditor, createOrbitCamera, createMotion };
                     if (headerH > 0.02) {
                         const header = new THREE.Mesh(new THREE.BoxGeometry(op.w, headerH, WALL_T), wallMat);
                         header.position.set(op.at, doorH + headerH / 2, 0);
-                        header.castShadow = true;
+                        header.castShadow = header.receiveShadow = true;
                         group.add(header);
                     }
                     const fL = new THREE.Mesh(new THREE.BoxGeometry(0.06, doorH, WALL_T + 0.04), matBlackFrame);
@@ -1277,7 +1303,7 @@ return { createAuditor, createOrbitCamera, createMotion };
                             group.add(pivot);
                             pivots.push({ pivot, side });
                         }
-                        autoDoors.push({ x: x1 + dx * op.at / length, z: z1 + dz * op.at / length, nx: -dz / length, nz: dx / length, pivots, angle: 0, dir: 1 });
+                        autoDoors.push({ x: x1 + dx * op.at / length, z: z1 + dz * op.at / length, nx: -dz / length, nz: dx / length, pivots, angle: 0, dir: 1, inward: !!op.inward });
                     }
                 } else if (op.type === 'window') {
                     const sillH = op.sill !== undefined ? op.sill : WIN_SILL;
@@ -1287,13 +1313,13 @@ return { createAuditor, createOrbitCamera, createMotion };
                     if (sillH > 0.02) {
                         const sill = new THREE.Mesh(new THREE.BoxGeometry(op.w, sillH, WALL_T), wallMat);
                         sill.position.set(op.at, sillH / 2, 0);
-                        sill.castShadow = true;
+                        sill.castShadow = sill.receiveShadow = true;
                         group.add(sill);
                     }
                     if (headerH > 0.02) {
                         const header = new THREE.Mesh(new THREE.BoxGeometry(op.w, headerH, WALL_T), wallMat);
                         header.position.set(op.at, sillH + winH + headerH / 2, 0);
-                        header.castShadow = true;
+                        header.castShadow = header.receiveShadow = true;
                         group.add(header);
                     }
                     const glass = new THREE.Mesh(new THREE.BoxGeometry(op.w - 0.08, winH - 0.08, 0.03), matGlass);
@@ -1325,6 +1351,11 @@ return { createAuditor, createOrbitCamera, createMotion };
                         m2.position.set(start + (2 * op.w) / 3, sillH + winH / 2, 0);
                         group.add(m1, m2);
                     }
+                    if (op.panels === 2) {
+                        const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, winH, WALL_T + 0.03), matBlackFrame);
+                        m.position.set(op.at, sillH + winH / 2, 0);
+                        group.add(m);
+                    }
                     if (op.ajar) {
                         const sash = new THREE.Mesh(new THREE.BoxGeometry(op.w * 0.32, winH - 0.14, 0.04), matBlackFrame);
                         sash.position.set(start + op.w * 0.2, sillH + winH / 2, -0.18);
@@ -1337,7 +1368,7 @@ return { createAuditor, createOrbitCamera, createMotion };
                     if (headerH > 0.02) {
                         const header = new THREE.Mesh(new THREE.BoxGeometry(op.w, headerH, WALL_T), wallMat);
                         header.position.set(op.at, openH + headerH / 2, 0);
-                        header.castShadow = true;
+                        header.castShadow = header.receiveShadow = true;
                         group.add(header);
                     }
                 }
@@ -1364,66 +1395,65 @@ return { createAuditor, createOrbitCamera, createMotion };
         }
 
         function buildWallsAndOpenings() {
-            // Front / Top Exterior Wall (Z = -5.182): Living (grooved), Dining, Kitchen (Gambar 5)
-            addWall(-4.7245, -5.182, -1.0665, -5.182, WALL_H, [
-                { type: 'window', at: 1.83, w: 1.65, panels: 3, ajar: true }
+            // Dinding depan (Z = -5.182): Living, Dining, Kitchen
+            addWall( -5.0295, -5.182,  -1.0665, -5.182, WALL_H, [
+                { type: 'window', at: 1.66, w: 1.65, panels: 3, ajar: true }
             ], true);
-            addWall(-1.0665, -5.182, 3.2005, -5.182, WALL_H, [
-                { type: 'door',   at: 1.52, w: 1.828, h: 2.286, ornate: true }, // Double Security Door 6' x 7.5'
-                { type: 'window', at: 3.65, w: 0.55, sill: 0.55, h: 1.65 }
+            addWall( -1.0665, -5.182, 3.2005, -5.182, WALL_H, [
+                { type: 'window', at: 0.53, w: 0.55, sill: 0.55, h: 1.65 },
+                { type: 'door',   at: 2.1335, w: 1.828, h: 2.286, ornate: true }, // Pintu utama, tengah Dining
+                { type: 'window', at: 3.737, w: 0.55, sill: 0.55, h: 1.65 }
             ]);
-            addWall(3.2005, -5.182, 6.2485, -5.182, WALL_H);
+            addWall(3.2005, -5.182, 6.2485, -5.182, WALL_H, [
+                { type: 'window', at: 1.524, w: 1.20, panels: 2 }
+            ]);
 
-            // Right Exterior Wall (X = +6.2485): Kitchen, Bed 4, Bed 3 (Gambar 6)
+            // Dinding luar sisi Kitchen (X = 6.2485): Kitchen, Bed 4, Bed 3
+            // Tingkap & pintu tepi Kitchen tiada dalam pelan; dikekalkan ikut rumah sebenar (Gambar 6)
             addWall(6.2485, -5.182, 6.2485, -1.524, WALL_H, [
                 { type: 'window', at: 1.05, w: 1.35, panels: 3 },
-                { type: 'door',   at: 2.40, w: 1.067, h: 2.134, ornate: true } // Single Security Door 3.5' x 7'
+                { type: 'door',   at: 2.40, w: 1.067, h: 2.134, ornate: true }
             ]);
             addWall(6.2485, -1.524, 6.2485,  1.524, WALL_H, [
-                { type: 'window', at: 1.10, w: 0.55, sill: 0.55, h: 1.65 }
+                { type: 'window', at: 1.524, w: 1.20, panels: 2 }
             ]);
             addWall(6.2485,  1.524, 6.2485,  4.877, WALL_H, [
-                { type: 'window', at: 1.68, w: 1.45, panels: 3, ajar: true }
+                { type: 'window', at: 1.68, w: 1.20, panels: 2, ajar: true }
             ]);
 
-            // Bottom / Rear Exterior Wall (Z = +4.877, with Bedroom 2 projecting 914mm [3'] to Z = +5.791)
-            addWall(-6.2485, 4.877, -2.5905, 4.877, WALL_H);
-            addWall(-2.5905, 4.877, -1.0665, 4.877, WALL_H, [
+            // Dinding belakang (Z = 4.877; Bedroom 2 menonjol 1219 mm ke Z = 6.096)
+            addWall( -6.2485, 4.877,  -2.5905, 4.877, WALL_H);
+            addWall( -2.5905, 4.877,  -1.0665, 4.877, WALL_H, [
                 { type: 'window', at: 0.76, w: 0.60, sill: 1.60, h: 0.55 }
             ]);
-            addWall(-1.0665, 4.877, -1.0665, 5.791, WALL_H); // Bed 2 left projecting wall
-            addWall(-1.0665, 5.791,  1.9815, 5.791, WALL_H, [{ type: 'window', at: 1.52, w: 1.5, panels: 3 }]); // Bed 2 rear wall
-            addWall( 1.9815, 5.791,  1.9815, 4.877, WALL_H); // Bed 2 right projecting wall
-            addWall( 1.9815, 4.877,  3.2005, 4.877, WALL_H, [{ type: 'window', at: 0.61, w: 0.50, sill: 1.65, h: 0.50 }]);
-            addWall( 3.2005, 4.877,  6.2485, 4.877, WALL_H);
+            addWall( -1.0665, 4.877,  -1.0665, 6.096, WALL_H);
+            addWall( -1.0665, 6.096, 1.9815, 6.096, WALL_H, [{ type: 'window', at: 1.524, w: 1.20, panels: 2 }]);
+            addWall(1.9815, 6.096, 1.9815, 4.877, WALL_H);
+            addWall(1.9815, 4.877, 3.2005, 4.877, WALL_H, [{ type: 'window', at: 0.61, w: 0.50, sill: 1.65, h: 0.50 }]);
+            addWall(3.2005, 4.877, 6.2485, 4.877, WALL_H);
 
-            // Left Exterior Walls & Courtyard parapet (Courtyard 10'x10': X = -4.1145 to -1.0665, Z = -1.524 to +1.524)
-            addWall(-4.7245, -5.182, -4.7245, -1.524, WALL_H, [{ type: 'door', at: 1.83, w: 1.828, h: 2.286, ornate: true }]); // Living <-> Terrace 1 (6' x 7.5')
-            addWall(-4.7245, -1.524, -1.0665, -1.524, WALL_H); // Living bottom wall
-            addWall(-4.1145, -1.524, -4.1145,  1.524, 1.25);   // Courtyard left low parapet
-            addWall(-6.2485,  1.524, -4.1145,  1.524, WALL_H, [{ type: 'window', at: 1.05, w: 1.3, panels: 3 }], true); // Master Bed top-left exterior (grooved)
-            addWall(-4.1145,  1.524, -1.0665,  1.524, WALL_H); // Solid wall between Courtyard & Master Bedroom
-            addWall(-6.2485,  1.524, -6.2485,  4.877, WALL_H, [{ type: 'window', at: 1.68, w: 1.55, panels: 3 }], true); // Master Bed left (grooved)
+            // Dinding luar sisi Living & parapet courtyard
+            addWall( -5.0295, -5.182,  -5.0295, -1.524, WALL_H, [{ type: 'door', at: 1.829, w: 2.438, h: 2.286, ornate: true, inward: true }]); // Living <-> Terrace 1
+            addWall( -5.0295, -1.524,  -1.0665, -1.524, WALL_H); // Living / Courtyard
+            addWall( -4.1145, -1.524,  -4.1145,  1.524, 1.25);   // Parapet courtyard
+            addWall( -6.2485,  1.524,  -4.1145,  1.524, WALL_H, [{ type: 'window', at: 1.00, w: 1.20, panels: 2 }], true); // Master depan
+            addWall( -4.1145,  1.524,  -1.0665,  1.524, WALL_H); // Courtyard / Master
+            addWall( -6.2485,  1.524,  -6.2485,  4.877, WALL_H, [{ type: 'window', at: 1.65, w: 1.75, panels: 3 }], true); // Master sisi
 
-            // Interior Partitions
-            addWall( 3.2005, -5.182,  3.2005, -1.524, WALL_H, [{ type: 'opening', at: 2.95, w: 1.15, h: 2.4 }]); // Dining <-> Kitchen
-            addWall( 3.2005, -1.524,  6.2485, -1.524, WALL_H); // Kitchen / Bed 4
-            addWall(-1.0665, -1.524, -1.0665,  1.524, WALL_H, [{ type: 'door', at: 2.45, w: 0.90 }]); // Courtyard <-> Family
-            addWall( 3.2005, -1.524,  3.2005,  1.524, WALL_H, [{ type: 'door', at: 0.55, w: 0.90 }]); // Family <-> Bed 4
-            addWall( 3.2005,  1.524,  6.2485,  1.524, WALL_H); // Bed 4 / Bed 3
-
-            // Master Bedroom entrance door on X = -1.0665 (between Courtyard Z=+1.524 and Bath 1 Z=+2.743)
-            addWall(-1.0665, 1.524, -1.0665, 2.743, WALL_H, [{ type: 'door', at: 0.61, w: 0.95 }]);
-            // Bath 1 left wall (X = -2.5905, Z = +2.743 to +4.877 only — open in front of Bath 1 inside Master Suite)
-            addWall(-2.5905, 2.743, -2.5905, 4.877, WALL_H);
-
-            // Aligned 7' Baths & 10' Bedroom 2 front wall at Z = +2.743 (4' [1219mm] below Z = +1.524)
-            addWall(-2.5905, 2.743, -1.0665, 2.743, WALL_H, [{ type: 'door', at: 0.76, w: 0.75 }]); // Bath 1 (5'x7') bi-fold front
-            addWall(-1.0665, 2.743, -1.0665, 4.877, WALL_H);
-            addWall(-1.0665, 2.743,  1.9815, 2.743, WALL_H, [{ type: 'door', at: 2.45, w: 0.90 }]); // Bedroom 2 (10'x10')
-            addWall( 1.9815, 2.743,  1.9815, 4.877, WALL_H);
-            addWall( 1.9815, 2.743,  3.2005, 2.743, WALL_H, [{ type: 'door', at: 0.61, w: 0.75 }]); // Bath 2 (4'x7') bi-fold front
-            addWall( 3.2005, 1.524,  3.2005, 4.877, WALL_H, [{ type: 'door', at: 0.61, w: 0.90 }]); // Bedroom 3
+            // Dinding dalaman
+            addWall(3.2005, -5.182, 3.2005, -1.524, WALL_H, [{ type: 'opening', at: 3.00, w: 1.15, h: 2.4 }]); // Dining <-> Kitchen
+            addWall(3.2005, -1.524, 6.2485, -1.524, WALL_H); // Kitchen / Bed 4
+            addWall( -1.0665, -1.524,  -1.0665,  1.524, WALL_H, [{ type: 'door', at: 2.20, w: 0.90 }]); // Courtyard <-> Family
+            addWall(3.2005, -1.524, 3.2005,  1.524, WALL_H, [{ type: 'door', at: 0.55, w: 0.90 }]); // Family <-> Bed 4
+            addWall(3.2005,  1.524, 6.2485,  1.524, WALL_H); // Bed 4 / Bed 3
+            addWall( -1.0665,  1.524,  -1.0665,  2.743, WALL_H, [{ type: 'door', at: 0.61, w: 0.95 }]); // Family <-> Master
+            addWall( -2.5905,  2.743,  -2.5905,  4.877, WALL_H); // Master / Bath 1
+            addWall( -2.5905,  2.743,  -1.0665,  2.743, WALL_H, [{ type: 'door', at: 0.55, w: 0.75 }]); // Bath 1
+            addWall( -1.0665,  2.743,  -1.0665,  4.877, WALL_H);
+            addWall( -1.0665,  2.743, 1.9815,  2.743, WALL_H, [{ type: 'door', at: 2.45, w: 0.90 }]); // Bedroom 2
+            addWall(1.9815,  2.743, 1.9815,  4.877, WALL_H);
+            addWall(1.9815,  2.743, 3.2005,  2.743, WALL_H, [{ type: 'door', at: 0.50, w: 0.75 }]); // Bath 2
+            addWall(3.2005,  1.524, 3.2005,  4.877, WALL_H, [{ type: 'door', at: 0.61, w: 0.90 }]); // Bedroom 3
 
             scene.traverse(obj => {
                 if (obj.isMesh && (obj.material === matWallExt || obj.material === matWallGrooved)) wallMeshes.push(obj);
@@ -1547,74 +1577,151 @@ return { createAuditor, createOrbitCamera, createMotion };
         }
 
         function buildClassicalColumnsAndPorticos() {
-            // Front / Top Terrace 2 Arched Portico Columns + Semi-circular Arch + Tiered Cornice
-            createColumn(-1.15, -5.88);
-            createColumn( 2.05, -5.88);
-            createPorticoArch(0.45, -5.88, 2.78, 0.36, 0);
+            const cornice = (w, hgt, d, x, y, z) => {
+                const m = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, d), matPillar);
+                m.position.set(x, y, z);
+                m.castShadow = true;
+                scene.add(m);
+            };
+            // Kornis bertingkat, semakin lebar ke atas
+            const tieredCornice = (x, z, w, d) => {
+                let y = CEIL_Y;
+                [[0, 0.16], [0.10, 0.07], [0.18, 0.10], [0.32, 0.06], [0.40, 0.09]].forEach(([grow, t]) => {
+                    cornice(w + grow, t, d + grow, x, y + t / 2, z);
+                    y += t;
+                });
+            };
+            // Terrace 2 (pintu utama), lebar 2438
+            createColumn(0.060, -5.88);
+            createColumn(2.074, -5.88);
+            createPorticoArch(1.067, -5.88, 1.60, 0.36, 0);
+            tieredCornice(1.067, -5.62, 2.66, 1.20);
 
-            const corniceT2A = new THREE.Mesh(new THREE.BoxGeometry(3.82, 0.22, 1.25), matPillar);
-            corniceT2A.position.set(0.45, CEIL_Y + 0.11, -5.58);
-            const corniceT2B = new THREE.Mesh(new THREE.BoxGeometry(4.02, 0.18, 1.38), matPillar);
-            corniceT2B.position.set(0.45, CEIL_Y + 0.31, -5.58);
-            [corniceT2A, corniceT2B].forEach(m => { m.castShadow = true; scene.add(m); });
+            // Terrace 1, unjuran 1219
+            createColumn(-6.035, -4.38);
+            createColumn(-6.035, -2.32);
+            createPorticoArch(-6.035, -3.353, 1.66, 0.36, Math.PI / 2);
+            tieredCornice(-5.76, -3.353, 1.20, 2.76);
 
-            // Left Terrace 1 Portico Columns (8' span: Z = -4.572 to -2.134) + Semi-circular Arch + Tiered Cornice
-            createColumn(-6.34, -4.38);
-            createColumn(-6.34, -2.32);
-            createPorticoArch(-6.34, -3.353, 1.66, 0.36, Math.PI / 2);
-
-            const corniceT1A = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.22, 2.75), matPillar);
-            corniceT1A.position.set(-5.64, CEIL_Y + 0.11, -3.353);
-            const corniceT1B = new THREE.Mesh(new THREE.BoxGeometry(2.28, 0.18, 2.95), matPillar);
-            corniceT1B.position.set(-5.64, CEIL_Y + 0.31, -3.353);
-            [corniceT1A, corniceT1B].forEach(m => { m.castShadow = true; scene.add(m); });
-
-            // Master Bedroom left-facing corner pilasters & wall sconces
+            // Pilaster & lampu dinding Master Bedroom
             createCornerPilaster(-6.28, 1.78, Math.PI / 2);
             createCornerPilaster(-6.28, 4.62, Math.PI / 2);
             addWallSconce(-6.38, PLINTH_H + 2.22, 1.78);
             addWallSconce(-6.38, PLINTH_H + 2.22, 4.62);
 
-            // Wall sconces on front & left portico columns
-            addWallSconce(-1.15, PLINTH_H + 2.22, -6.18);
-            addWallSconce( 2.05, PLINTH_H + 2.22, -6.18);
-            addWallSconce(-6.64, PLINTH_H + 2.22, -4.38);
-            addWallSconce(-6.64, PLINTH_H + 2.22, -2.32);
+            // Lampu pada tiang teres
+            addWallSconce(0.060, PLINTH_H + 2.22, -6.18);
+            addWallSconce(2.074, PLINTH_H + 2.22, -6.18);
+            addWallSconce(-6.335, PLINTH_H + 2.22, -4.38);
+            addWallSconce(-6.335, PLINTH_H + 2.22, -2.32);
         }
 
         /* ---------------------------------------------------------------------
            6. MULTI-TIERED HIPPED ROOF (Open Courtyard - NO Roof Over Courtyard)
            --------------------------------------------------------------------- */
-        function createHippedRoof(w, d, h, cx, cz, baseY = CEIL_Y) {
-            const geom = new THREE.ConeGeometry(1, h, 4);
-            geom.rotateY(Math.PI / 4);
-            const roof = new THREE.Mesh(geom, matRoof);
-            roof.scale.set(w * 0.78, 1, d * 0.78);
-            roof.position.set(cx, baseY + h / 2, cz);
-            roof.castShadow = true;
-            roof.receiveShadow = true;
-            roofGroup.add(roof);
+        const ROOF_PITCH = 0.51;  // ~27 darjah, dianggar daripada gambar
+        const EAVE = 0.60;        // unjuran cucur atap
 
-            const fascia = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.16, d + 0.3), matRoofRidge);
-            fascia.position.set(cx, baseY, cz);
-            roofGroup.add(fascia);
+        // Limas dengan rabung selari paksi `axis`. r = {x1, z1, x2, z2} pada garis cucur.
+        // hipA / hipB: hujung limas pada koordinat kecil / besar; false = hujung terbenam dalam bumbung lain.
+        function createHipRoof(r, axis, hipA, hipB, baseY) {
+            const alongX = axis === 'x';
+            const s1 = alongX ? r.x1 : r.z1, s2 = alongX ? r.x2 : r.z2;   // sepanjang rabung
+            const t1 = alongX ? r.z1 : r.x1, t2 = alongX ? r.z2 : r.x2;   // merentas rabung
+            const half = (t2 - t1) / 2, mid = (t1 + t2) / 2, top = baseY + half * ROOF_PITCH;
+            const a = hipA ? s1 + half : s1, b = hipB ? s2 - half : s2;
+            const P = (s, t, y) => alongX ? new THREE.Vector3(s, y, t) : new THREE.Vector3(t, y, s);
+            const slope = Math.hypot(1, ROOF_PITCH);
+
+            const plane = (pts, alongS, eave) => {
+                const uv = pts.map(p => {
+                    const s = alongX ? p.x : p.z, t = alongX ? p.z : p.x;
+                    // Koordinat dunia, supaya barisan genting bersambung antara bumbung
+                    return [(alongS ? s : t) / 1.20, Math.abs((alongS ? t : s) - eave) * slope / 1.36];
+                });
+                const n = pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0]));
+                const pos = [], tex = [];
+                for (let k = 1; k < pts.length - 1; k++) {
+                    (n.y > 0 ? [0, k, k + 1] : [0, k + 1, k]).forEach(q => { pos.push(...pts[q].toArray()); tex.push(...uv[q]); });
+                }
+                const g = new THREE.BufferGeometry();
+                g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+                g.setAttribute('uv', new THREE.Float32BufferAttribute(tex, 2));
+                g.computeVertexNormals();
+                const m = new THREE.Mesh(g, matRoof);
+                m.castShadow = m.receiveShadow = true;
+                roofGroup.add(m);
+            };
+            const A = P(a, mid, top), B = P(b, mid, top);
+            plane([P(s1, t1, baseY), P(s2, t1, baseY), B, A], true, t1);
+            plane([P(s1, t2, baseY), P(s2, t2, baseY), B, A], true, t2);
+            if (hipA) plane([P(s1, t1, baseY), P(s1, t2, baseY), A], false, s1);
+            if (hipB) plane([P(s2, t1, baseY), P(s2, t2, baseY), B], false, s2);
+
+            // Perabung
+            const cap = (from, to) => {
+                const len = from.distanceTo(to);
+                if (len < 0.05) return;
+                const m = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, len, 10), matRoofRidge);
+                m.position.copy(from).add(to).multiplyScalar(0.5);
+                m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
+                m.castShadow = true;
+                roofGroup.add(m);
+            };
+            const knob = at => {
+                const m = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8), matRoofRidge);
+                m.position.copy(at);
+                roofGroup.add(m);
+            };
+            cap(A, B);
+            if (hipA) { cap(P(s1, t1, baseY), A); cap(P(s1, t2, baseY), A); knob(A); }
+            if (hipB) { cap(P(s2, t1, baseY), B); cap(P(s2, t2, baseY), B); knob(B); }
+        }
+
+        function roofBox(x1, x2, y1, y2, z1, z2) {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(x2 - x1, y2 - y1, z2 - z1), matRoofWhite);
+            m.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
+            m.castShadow = true;
+            roofGroup.add(m);
+        }
+
+        // Papan tepi hanya pada sempadan luar gabungan bumbung
+        function buildFascia(rects) {
+            const inside = (x, z) => rects.some(r => x > r.x1 + 1e-4 && x < r.x2 - 1e-4 && z > r.z1 + 1e-4 && z < r.z2 - 1e-4);
+            const y1 = CEIL_Y - 0.14, y2 = CEIL_Y + 0.06, T = 0.04;
+            rects.forEach(r => {
+                const run = (from, to, cuts, outside, box) => {
+                    const c = [from, ...cuts.filter(v => v > from && v < to), to].sort((a, b) => a - b);
+                    for (let i = 0; i < c.length - 1; i++) if (c[i + 1] - c[i] > 1e-3 && !outside((c[i] + c[i + 1]) / 2)) box(c[i], c[i + 1]);
+                };
+                const xs = rects.flatMap(q => [q.x1, q.x2]), zs = rects.flatMap(q => [q.z1, q.z2]);
+                [[r.z1, -1], [r.z2, 1]].forEach(([z, d]) => run(r.x1, r.x2, xs, x => inside(x, z + d * 0.01) || inside(x, z - d * 0.01) && inside(x, z),
+                    (a, b) => roofBox(a - T, b + T, y1, y2, z - T / 2, z + T / 2)));
+                [[r.x1, -1], [r.x2, 1]].forEach(([x, d]) => run(r.z1, r.z2, zs, z => inside(x + d * 0.01, z) || inside(x - d * 0.01, z) && inside(x, z),
+                    (a, b) => roofBox(x - T / 2, x + T / 2, y1, y2, a, b)));
+            });
         }
 
         function buildMultiTieredHippedRoof() {
-            // Main high hipped roof covering middle/rear block (excludes Courtyard X:-4.11..-1.07, Z:-1.52..1.52)
-            createHippedRoof(7.6, 7.2, 2.7, 2.6, 1.4, CEIL_Y);
-            // Left rear wing (Master Bedroom + Bath 1, covers X: -6.25..-1.07, Z: 1.52..4.88; Courtyard stays open)
-            createHippedRoof(5.4, 3.6, 2.0, -3.66, 3.20, CEIL_Y);
-            // Bedroom 2 projecting rear bay hipped roof (covers X: -1.07..1.98, Z: 3.8..6.15)
-            createHippedRoof(3.6, 2.2, 1.5, 0.4575, 4.95, CEIL_Y);
-            // Front right projecting hipped roof (Kitchen / Dining)
-            createHippedRoof(5.6, 4.0, 2.1, 3.8, -3.35, CEIL_Y);
-            // Front center/left hipped roof (Living / Dining) — leaves Courtyard completely open to sky
-            createHippedRoof(6.2, 4.0, 2.0, -1.9, -3.35, CEIL_Y);
-            // Terrace 2 small hipped cap behind cornice
-            createHippedRoof(3.5, 1.3, 1.0, 0.4575, -5.58, CEIL_Y + 0.36);
-            // Terrace 1 small hipped cap
-            createHippedRoof(2.0, 2.6, 1.1, -5.64, -3.353, CEIL_Y + 0.36);
+            // Satu limas besar dengan tiga sayap berkecerunan sama. Hujung dalam setiap sayap terbenam dalam limas utama.
+            const main   = { x1: -1.0665 - EAVE, z1: -5.182 - EAVE, x2: 6.2485 + EAVE, z2: 4.877 + EAVE }; // Dining, Kitchen, Family, Bed 2-4
+            const living = { x1: -5.0295 - EAVE, z1: -5.182 - EAVE, x2: 0.90, z2: -1.524 + EAVE };
+            const master = { x1: -6.2485 - EAVE, z1:  1.524 - EAVE, x2: 0.90, z2:  4.877 + EAVE };
+            const bed2   = { x1: -1.0665 - EAVE, z1:  3.00, x2: 1.9815 + EAVE, z2: 6.096 + EAVE };
+            const y = CEIL_Y + 0.05;
+            createHipRoof(main,   'z', true,  true,  y);
+            createHipRoof(living, 'x', true,  false, y);
+            createHipRoof(master, 'x', true,  false, y);
+            createHipRoof(bed2,   'z', false, true,  y);
+
+            // Siling & sofit; tengah courtyard kekal terbuka ke langit
+            const rects = [main, living, master, bed2];
+            rects.forEach(r => roofBox(r.x1, r.x2, CEIL_Y + 0.002, CEIL_Y + 0.035, r.z1, r.z2));
+            buildFascia(rects);
+
+            // Limas kecil di belakang kornis portico, bersambung ke bumbung rumah
+            createHipRoof({ x1: 1.067 - 1.25, z1: -6.20, x2: 1.067 + 1.25, z2: -3.60 }, 'z', true, false, CEIL_Y + 0.42); // Terrace 2
+            createHipRoof({ x1: -6.35, z1: -3.353 - 1.30, x2: -3.40, z2: -3.353 + 1.30 }, 'x', true, false, CEIL_Y + 0.42); // Terrace 1
         }
 
         /* ---------------------------------------------------------------------
@@ -1643,15 +1750,15 @@ return { createAuditor, createOrbitCamera, createMotion };
         }
 
         function buildRoomLabels() {
-            addRoomLabel('Living', -2.90, -3.35);
-            addRoomLabel('Dining', 0.80, -3.35);
+            addRoomLabel('Living', -3.05, -3.35);
+            addRoomLabel('Dining', 1.067, -3.35);
             addRoomLabel('Kitchen', 4.72, -3.35);
             addRoomLabel('Courtyard (Open)', -2.59, 0.0);
-            addRoomLabel('Family Area', 0.80, 0.0);
+            addRoomLabel('Family Area', 1.067, 0.0);
             addRoomLabel('Bedroom 4', 4.72, 0.0);
             addRoomLabel('Master Bed', -4.42, 3.20);
             addRoomLabel('Bath 1', -1.83, 3.81);
-            addRoomLabel('Bedroom 2', 0.46, 4.27);
+            addRoomLabel('Bedroom 2', 0.457, 4.42);
             addRoomLabel('Bath 2', 2.59, 3.81);
             addRoomLabel('Bedroom 3', 4.72, 3.20);
         }
@@ -1714,22 +1821,27 @@ return { createAuditor, createOrbitCamera, createMotion };
         }
 
         function buildDimensionAnnotations() {
-            // Overall & major axis dimensions (matching CAD floor plan 12497 x 12192 mm)
+            // Teks dikira daripada garisan, jadi label sentiasa sama dengan geometri
+            const ft = m => Math.round(m / 0.3048) + "'";
+            const mm = m => Math.round(m / 0.3048) * 304.8;
+            const room = (xL, xR, z1, z2) => {
+                const w = Math.abs(xL - xR), d = z2 - z1, z = (z1 + z2) / 2;
+                addDimLine(xL, z, xR, z, `${Math.round(mm(w))}×${Math.round(mm(d))} [${ft(w)}×${ft(d)}]`);
+            };
             addDimLine(-6.2485, -7.20, 6.2485, -7.20, '12497 [41\'-0"]');
             addDimLine(-7.80, -6.096, -7.80, 6.096, '12192 [40\'-0"]');
 
-            // Room-level dimensions
-            addDimLine(-4.7245, -3.35, -1.0665, -3.35, '3658×3658 [12\'×12\']');
-            addDimLine(-1.0665, -3.35,  3.2005, -3.35, '3658×3658 [12\'×12\']');
-            addDimLine( 3.2005, -3.35,  6.2485, -3.35, '3048×3658 [10\'×12\']');
-            addDimLine(-4.1145,  0.00, -1.0665,  0.00, '3048×3048 [10\'×10\']');
-            addDimLine(-1.0665,  0.00,  3.2005,  0.00, '3048×3048 [10\'×10\']');
-            addDimLine( 3.2005,  0.00,  6.2485,  0.00, '3048×3048 [10\'×10\']');
-            addDimLine(-6.2485,  3.20, -2.5905,  3.20, '3658×3353 [12\'×11\']');
-            addDimLine(-2.5905,  3.81, -1.0665,  3.81, '1524×2134 [5\'×7\']');
-            addDimLine(-1.0665,  4.27,  1.9815,  4.27, '3048×3048 [10\'×10\']');
-            addDimLine( 1.9815,  3.81,  3.2005,  3.81, '1219×2134 [4\'×7\']');
-            addDimLine( 3.2005,  3.20,  6.2485,  3.20, '3048×3353 [10\'×11\']');
+            room( -5.0295,  -1.0665, -5.182, -1.524); // Living
+            room( -1.0665, 3.2005, -5.182, -1.524); // Dining
+            room(3.2005, 6.2485, -5.182, -1.524); // Kitchen
+            room( -4.1145,  -1.0665, -1.524,  1.524); // Courtyard
+            room( -1.0665, 3.2005, -1.524,  1.524); // Family Area
+            room(3.2005, 6.2485, -1.524,  1.524); // Bedroom 4
+            room( -6.2485,  -2.5905,  1.524,  4.877); // Master Bedroom
+            room( -2.5905,  -1.0665,  2.743,  4.877); // Bath 1
+            room( -1.0665, 1.9815,  2.743,  6.096); // Bedroom 2
+            room(1.9815, 3.2005,  2.743,  4.877); // Bath 2
+            room(3.2005, 6.2485,  1.524,  4.877); // Bedroom 3
         }
 
         function buildPlanOverlay() {
@@ -1768,18 +1880,18 @@ return { createAuditor, createOrbitCamera, createMotion };
                 orbitControls.enabled = false;
                 dpad.classList.remove('hidden');
 hint.innerHTML = walkView === 'third'
-                    ? '<strong class="text-white">Auditor:</strong> WASD / anak panah jalan, Shift lari, Space lompat. Seret untuk pusing kamera, tatal untuk zum, Q/E pusing 90°, C pusatkan, V tukar pandangan.'
+                    ? '<strong class="text-white">Auditor:</strong> WASD / anak panah jalan, Shift lari, Space lompat. Seret untuk pusing kamera, seret ke atas untuk mendongak, tatal untuk zum, Q/E pusing 90°, C pusatkan, V tukar pandangan.'
                     : '<strong class="text-white">Orang pertama:</strong> WASD / anak panah jalan, Shift lari, Space lompat, seret untuk lihat sekeliling, V kembali ke auditor.';
             }
         }
 
         function isInsideRaisedHouse(x, z) {
-            const inTop    = x >= -4.75 && x <= 6.28 && z >= -5.20 && z <= -1.50;
+            const inTop    = x >= -5.06 && x <= 6.28 && z >= -5.20 && z <= -1.50;
             const inMid    = x >= -4.15 && x <= 6.28 && z >= -1.50 && z <=  1.55;
             const inBot    = x >= -6.28 && x <= 6.28 && z >=  1.55 && z <=  4.90;
-            const inBed2   = x >= -1.10 && x <= 2.00 && z >=  4.90 && z <=  5.82;
-            const inT1     = x >= -6.58 && x <= -4.70 && z >= -4.60 && z <= -2.10;
-            const inT2     = x >= -1.40 && x <=  2.32 && z >= -6.12 && z <= -5.15;
+            const inBed2   = x >= -1.10 && x <= 2.00 && z >=  4.90 && z <=  6.12;
+            const inT1     = x >= -6.28 && x <= -5.00 && z >= -4.60 && z <= -2.10;
+            const inT2     = x >= -0.18 && x <= 2.32 && z >= -6.12 && z <= -5.15;
             return inTop || inMid || inBot || inBed2 || inT1 || inT2;
         }
 
@@ -1799,9 +1911,13 @@ hint.innerHTML = walkView === 'third'
 
         // Paras permukaan di (x, z): lantai rumah, anak tangga, kaki lima atau tanah
         function surfaceAt(x, z) {
+            if (x < -1.0665 && x > -4.1145 && Math.abs(z) < 1.524) {  // courtyard: dua anak tangga, kemudian lantai rendah
+                const down = x > -1.3465 ? 1 : x > -1.6265 ? 2 : 3;
+                return PLINTH_H + 0.01 - down * COURT_DROP / 3;
+            }
             const rects = [
-                [-4.7245, -5.182, 6.2485, -1.524], [-4.1145, -1.524, 6.2485, 1.524], [-6.2485, 1.524, 6.2485, 4.877],
-                [-1.0665, 4.877, 1.9815, 5.791], [-6.5535, -4.572, -4.7245, -2.134], [-1.3720, -6.096, 2.2870, -5.182]
+                [-5.0295, -5.182, 6.2485, -1.524], [-1.0665, -1.524, 6.2485, 1.524], [-6.2485, 1.524, 6.2485, 4.877],
+                [-1.0665, 4.877, 1.9815, 6.096], [-6.2485, -4.572, -5.0295, -2.134], [-0.1520, -6.096, 2.2860, -5.182]
             ];
             if (rects.some(r => x >= r[0] && z >= r[1] && x <= r[2] && z <= r[3])) return PLINTH_H + 0.01;
             for (const s of stairs) {
@@ -1843,9 +1959,11 @@ hint.innerHTML = walkView === 'third'
             autoDoors.forEach(d => {
                 const rx = player.x - d.x, rz = player.z - d.z;
                 const near = currentMode === 'walk' && Math.hypot(rx, rz) < 1.7;
-                if (near && d.angle < 0.02) d.dir = rx * d.nx + rz * d.nz > 0 ? 1 : -1; // buka menjauhi auditor
+                if (near && !d.inward && d.angle < 0.02) d.dir = rx * d.nx + rz * d.nz > 0 ? 1 : -1; // buka menjauhi auditor
                 d.angle += ((near ? 1.6 : 0) - d.angle) * (1 - Math.exp(-7 * dt));
-                d.pivots.forEach(p => { p.pivot.rotation.y = p.side * d.dir * d.angle; });
+                d.pivots.forEach(p => {
+                    p.pivot.rotation.y = p.side * d.dir * d.angle;
+                });
             });
         }
 
@@ -1882,7 +2000,8 @@ float coverageThreshold(vec2 pixel){
     float along = dot(vCutW.xz - uCutaway.xy, direction);
     float side = length(vCutW.xz - (uCutaway.xy + clamp(along, 0.0, span) * direction));
     float opening = (1.0 - smoothstep(0.60, 0.85, side)) * smoothstep(0.08, 0.28, along)
-      * (1.0 - smoothstep(span, span + 0.18, along)) * smoothstep(uCutaway.z, uCutaway.z + 0.18, vCutW.y);
+      * (1.0 - smoothstep(span, span + 0.18, along)) * smoothstep(uCutaway.z, uCutaway.z + 0.18, vCutW.y)
+      * (1.0 - smoothstep(uCutaway.w, uCutaway.w + 0.18, vCutW.y));
     if (opening > coverageThreshold(gl_FragCoord.xy)) discard;
     cutEdge = opening * (1.0 - opening) * 0.35;
   }`).replace('#include <dithering_fragment>', `#include <dithering_fragment>
@@ -2057,7 +2176,7 @@ float coverageThreshold(vec2 pixel){
                     orbitCam.drag(dx * 0.008, dy * 0.005);
                 } else {
                     fpState.yaw -= dx * 0.0045;
-                    fpState.pitch = Math.max(-Math.PI / 2.6, Math.min(Math.PI / 2.6, fpState.pitch - dy * 0.004));
+                    fpState.pitch = Math.max(-1.45, Math.min(1.45, fpState.pitch - dy * 0.004));
                 }
             });
             ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => dom.addEventListener(type, (e) => {
@@ -2104,9 +2223,14 @@ float coverageThreshold(vec2 pixel){
             auditor.update(dt, moving ? (state.running ? 'run' : 'walk') : 'idle', player.x, player.groundY, player.z, state.y, player.facing);
             if (third) {
                 const view = orbitCam.update(dt, [player.x, player.groundY + 1.05, player.z]);
-                camera.position.set(...view.eye);
-                camera.lookAt(...view.target);
-                cutaway.value.set(player.x, player.z, view.target[1] - 1.05 + 0.35, 1);
+                // Pandang ke atas: kamera turun hingga paras lutut, kemudian mendongak dari situ
+                const floorY = view.target[1] - 1.05;
+                const eyeY = Math.max(view.eye[1], floorY + 0.3);
+                camera.position.set(view.eye[0], eyeY, view.eye[2]);
+                camera.lookAt(view.target[0], view.target[1] + eyeY - view.eye[1], view.target[2]);
+                const cutFrom = Math.max(0.02, Math.min(0.35, eyeY - floorY - 0.28));
+                const cutTo = Math.max(eyeY, floorY + 1.9) + 0.3; // jangan tebuk siling semasa mendongak
+                cutaway.value.set(player.x, player.z, floorY + cutFrom, cutTo);
             } else {
                 camera.position.set(player.x, player.groundY + state.y + fpState.eyeOffset, player.z);
                 applyFPRotation();
@@ -2126,8 +2250,11 @@ float coverageThreshold(vec2 pixel){
             const third = currentMode === 'walk' && walkView === 'third';
             auditor.group.visible = third;
             if (!third) cutaway.value.w = 0;
-            // Diorama: bumbung disembunyikan semasa auditor berada di dalam rumah
-            roofGroup.visible = roofVisible && !(third && isInsideRaisedHouse(player.x, player.z));
+            // Kamera di atas paras siling: bumbung tidak dilukis, tetapi bayangnya kekal.
+            // Kamera di bawah siling (mendongak): siling dan bumbung kelihatan seperti biasa.
+            roofGroup.visible = roofVisible;
+            const ghost = third && isInsideRaisedHouse(player.x, player.z) && camera.position.y > CEIL_Y - 0.15;
+            [matRoof, matRoofRidge, matRoofWhite].forEach(m => { m.colorWrite = m.depthWrite = !ghost; });
             updateDoors(dt);
             updateSprites(third);
 

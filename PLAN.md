@@ -18,36 +18,37 @@ Dokumen ini menjadi rujukan utama untuk membina model 3D rumah yang boleh dilalu
 
 ## 2. Rujukan Pelan Lantai Asal
 
-- **Tajuk Pelan**: `PELAN LANTAI / FLOOR PLAN (VERTICALLY FLIPPED)`
-- **Skala**: `1:100`
-- **Keluasan Keseluruhan**: `~12.5m x 12.2m` (anggaran `1,640 SQ FT`)
-- **Dimensi Luaran Utama**:
-  - **Lebar keseluruhan (kiri ke kanan)**: `12,497 mm` (`41'-0"`)
-    - Pecahan paksi bawah: `3658 [12'-0"]` + `1524 [5'-0"]` + `3048 [10'-0"]` + `1219 [4'-0"]` + `3048 [10'-0"]` = `12,497 mm`
-  - **Panjang keseluruhan (atas ke bawah)**: `12,182 mm` (`40'-0"`)
+- **Sumber**: gambar pelan lantai pemilik rumah (disemak 23 Disember 2026)
+- **Dimensi luaran**: `12,497 mm` (`41'`) lebar × `12,192 mm` (`40'`) panjang
+  - **Lebar, kiri ke kanan**: `3658 [12']` + `1524 [5']` + `3048 [10']` + `1219 [4']` + `3048 [10']`
+    - Pecahan kiri: `1219 [4']` + `914 [3']` + `1524 [5']`; Terrace 2: `2438 [8']`, dengan `914 [3']` ke dinding Kitchen
+  - **Panjang, belakang ke depan**: `1219 [4']` + `3353 [11']` + `3048 [10']` + `3658 [12']` + `914 [3']`
 
-> **Nota Koordinat (Top-Down 2D -> 3D)**:
-> Anggap sudut **atas-kiri** pelan sebagai rujukan arah Utara/Atas (`-Z`), **bawah** sebagai Selatan/Bawah (`+Z`), **kiri** sebagai Barat (`-X`), dan **kanan** sebagai Timur (`+X`).
+> **Nota Koordinat (Pelan -> 3D)**:
+> **Rumah sebenar ialah cermin kepada pelan**, disahkan dengan gambar rumah. Ukuran dan bukaan ikut pelan, kemudian diflip kiri-kanan.
+> Berdiri di luar pintu utama menghadap ke dalam: **kanan** = `-X` (Living, Terrace 1, Master), **kiri** = `+X` (Kitchen, Bedroom 3 & 4), **belakang rumah** = `+Z`, **depan** = `-Z`.
 
 ---
 
 ## 3. Spesifikasi Ruang & Dimensi (Fasa 1: 100% Pelan Lantai)
 
-| # | Ruang / Zon | Dimensi (mm) | Dimensi (kaki) | Kedudukan Relatif | Bukaan / Pintu / Tingkap (mengikut pelan) |
+Kiri/kanan dalam jadual ini ikut lukisan pelan; dalam model dan rumah sebenar ia terbalik. Ukuran bertanda * dikira daripada rantaian ukuran. Saiz pintu dan tingkap dianggarkan daripada lukisan.
+
+| # | Ruang / Zon | Lebar × Panjang (mm) | Kaki | Kedudukan | Bukaan |
 |---|---|---|---|---|---|
-| 1 | **LIVING** | `3658 x 3658` | `12'-0" x 12'-0"` | Atas-kiri (dalaman) | Buka terus ke **TERRACE 1** (kiri), 2 set tingkap (atas), terbuka ke **DINING** (kanan), dinding penuh ke **COURTYARD** (bawah) |
-| 2 | **TERRACE 1** | `~1829 x 2438` | `6'-0" x 8'-0"` | Luar sebelah kiri **LIVING** (jarak `2'` atas & bawah) | Portico tiang persegi klasik + gerbang melengkung + tangga |
-| 3 | **DINING** | `3658 x 3658` | `12'-0" x 12'-0"` | Atas-tengah | Pintu berkembar ke **TERRACE 2** + tingkap menegak 1-panel di kiri portico |
-| 4 | **TERRACE 2** | `3659 x 914` | `12'-0" x 3'-0"` | Luar sebelah atas **DINING** | Portico tiang persegi klasik + gerbang melengkung + tangga |
-| 5 | **KITCHEN** | `3048 x 2438` | `10'-0" x 8'-0"` | Atas-kanan | Tingkap di dinding atas (kawasan sinki), laluan pintu/bukaan di dinding kiri-bawah ke **DINING / FAMILY AREA** |
-| 6 | **COURTYARD** | `3048 x 3048` *(label pelan: 1924 x 3048)* | `10'-0" x 10'-0"` | Tengah-kiri (bawah Living) | Terbuka ke langit, dinding rendah di kiri, dinding penuh ke **MASTER BEDROOM** (bawah), pintu di dinding kanan ke **FAMILY AREA** |
-| 7 | **FAMILY AREA** | `3048 x 3048` | `10'-0" x 10'-0"` | Tengah rumah (hab laluan) | Terbuka ke **DINING** (atas); akses pintu ke **COURTYARD**, **MASTER BEDROOM**, **BATH 1** (melalui Master/laluan), **BEDROOM 2**, **BATH 2**, **BEDROOM 3**, dan **BEDROOM 4** |
-| 8 | **BEDROOM 4** | `3048 x 3048` | `10'-0" x 10'-0"` | Tengah-kanan (bawah Kitchen) | Pintu di dinding kiri-atas dari **FAMILY AREA**, tingkap di dinding kanan |
-| 9 | **MASTER BEDROOM** | `3658 x 3353` (+ ruang masuk `4' × 5'` hadapan Bath 1) | `12'-0" x 11'-0"` | Bawah-kiri | Pintu masuk di dinding kanan sejajar Courtyard & Bath 1 (`X = -1.0665`) menghadap **FAMILY AREA**; ruang hadapan Bath 1 terbuka di dalam Master Suite |
-| 10 | **BATH 1** | `1524 x 2134` | `5'-0" x 7'-0"` | Bawah (antara Master & Bedroom 2) | Pintu lipat (*bi-fold*) di dinding hadapan sejajar Bedroom 2 & Bath 2, 1 tingkap kecil di dinding belakang |
-| 11 | **BEDROOM 2** | `3048 x 3048` | `10'-0" x 10'-0"` | Bawah-tengah (menonjol `3'` / `914 mm` ke belakang) | Dinding hadapan sejajar dengan Bath 1 & Bath 2 (`4'` dari garisan Courtyard), tingkap 3-panel di dinding belakang |
-| 12 | **BATH 2** | `1219 x 2134` | `4'-0" x 7'-0"` | Bawah (antara Bedroom 2 & Bedroom 3) | Pintu lipat (*bi-fold*) di dinding hadapan sejajar Bedroom 2 & Bath 1, 1 tingkap kecil di dinding belakang |
-| 13 | **BEDROOM 3** | `3048 x 3353` | `10'-0" x 11'-0"` | Bawah-kanan (bawah Bedroom 4) | Pintu di atas-kiri dari **FAMILY AREA**, tingkap 3-panel di dinding kanan |
+| 1 | **LIVING** | `3962* × 3658` | `13' × 12'` | Depan-kiri | Pintu berkembar berjeriji ke **TERRACE 1** (kiri), tingkap 3 panel (depan), terbuka ke **DINING** |
+| 2 | **TERRACE 1** | `1219* × 2438` | `4' × 8'` | Luar kiri **LIVING** (`2'` dari kedua-dua hujung) | 2 tiang + tangga |
+| 3 | **DINING** | `4267* × 3658` | `14' × 12'` | Depan-tengah | Pintu utama berkembar di tengah, tingkap kecil di kedua-dua belah |
+| 4 | **TERRACE 2** | `2438 × 914` | `8' × 3'` | Luar depan **DINING** (`3'` dari kedua-dua hujung) | 2 tiang + tangga |
+| 5 | **KITCHEN** | `3048 × 3658` | `10' × 12'` | Depan-kanan | Tingkap 2 panel (depan), laluan ke **DINING**; tingkap, pintu dan tangga tepi **ikut rumah sebenar, tiada dalam pelan** |
+| 6 | **COURTYARD** | `3048 × 3048` | `10' × 10'` | Tengah-kiri | Terbuka ke langit, parapet kiri, pintu ke **FAMILY AREA**, 2 anak tangga turun |
+| 7 | **FAMILY AREA** | `4267* × 3048` + laluan `1219` | `14' × 10'` + `4'` | Tengah | Terbuka ke **DINING**; pintu ke semua ruang belakang |
+| 8 | **BEDROOM 4** | `3048 × 3048` | `10' × 10'` | Tengah-kanan | Pintu dari **FAMILY AREA**, tingkap 2 panel (kanan) |
+| 9 | **MASTER BEDROOM** | `3658 × 3353` + ruang masuk `1524 × 1219` | `12' × 11'` | Belakang-kiri | Pintu dari laluan, tingkap 3 panel (kiri), tingkap 2 panel (depan) |
+| 10 | **BATH 1** | `1524 × 2134` | `5' × 7'` | Belakang, sebelah Master | Pintu lipat, 1 tingkap kecil |
+| 11 | **BEDROOM 2** | `3048 × 3353*` | `10' × 11'` | Belakang-tengah (menonjol `1219` / `4'`) | Pintu dari laluan, tingkap 2 panel (belakang) |
+| 12 | **BATH 2** | `1219 × 2134` | `4' × 7'` | Belakang, antara Bedroom 2 & 3 | Pintu lipat, 1 tingkap kecil |
+| 13 | **BEDROOM 3** | `3048 × 3353` | `10' × 11'` | Belakang-kanan | Pintu dari laluan, tingkap 2 panel (kanan) |
 
 ---
 
@@ -93,17 +94,24 @@ Bahagian ini akan dikemas kini selepas Fasa 1 siap dan disemak berbanding keadaa
 **Keadaan sekarang**: dinding putih terlebih cahaya sehingga bucu hilang; siling, lantai dan dinding satu warna rata; tiada lampu dalaman, perabot atau persekitaran luar.
 
 ### Peringkat 0 — Betulkan ukuran dahulu
-Kemasan yang dibuat atas ukuran salah perlu dibuat semula. Percanggahan yang ditemui:
-
-| Ruang | Label dalam model | Jadual Bahagian 3 | Geometri model sebenar |
-|---|---|---|---|
-| Dining (lebar) | 3658 | 3658 | 4267 |
-| Family Area (lebar) | 3048 | 3048 | 4267 |
-| Kitchen (panjang) | 3658 | 2438 | 3658 |
-| Panjang keseluruhan | 12192 | 12182 | 11887 (Terrace 2 ke belakang Bedroom 2) |
-
-- [ ] Sahkan ukuran sebenar, kemudian selaraskan geometri, label dan jadual.
+- [x] Selaraskan arah, ukuran, label dan bukaan dengan pelan lantai (23 Disember 2026).
+- [ ] Ukur kedalaman lantai courtyard. Model guna `300 mm` sebagai anggaran.
+- [x] Flip model ikut rumah sebenar; pintu Terrace 1 ikut gambar (berkembar berjeriji).
 - [ ] Isi jadual Bahagian 5 (siling, paras lantai, pintu, tingkap).
+
+### Rujukan gambar rumah sebenar (23 Disember 2026)
+- **Bumbung**: satu limas besar bersambung dengan limas kecil di Living, Master dan Bedroom 2; genting kelabu gelap, papan tepi putih. **Siap dibina** (kecerunan ~27°, cucur atap 600 mm; kedua-duanya anggaran daripada gambar).
+- **Dinding**: putih; alur mendatar di Living, tepi Terrace 1 dan Master; bahagian lain licin. Jalur kemasan mendatar pada paras tapak.
+- **Tiang**: beralur, kepala Ionic, gerbang melengkung, kornis bertingkat, lampu tanglung hitam.
+- **Pintu & tingkap**: bingkai hitam, kaca gelap, bingkai luar putih; pintu keselamatan hitam dengan jeriji corak putih.
+- **Lantai luar**: jubin kelabu gelap di teres dan tangga depan; jubin krim di tangga tepi.
+- **Sekeliling**: batu kelikir gelap, apron simen ikut bentuk rumah, tebing tanah merah, kelapa sawit dan pokok getah.
+
+**Perbezaan yang diabaikan buat masa ini (keputusan pemilik: ikut pelan yang diflip)**
+- Bahagian dalam telah diubah: ada stor, dan Bedroom 4 dikecilkan.
+- Pintu tepi berjeriji kira-kira 4.2 m dari bucu depan; dalam model ia kekal di Kitchen.
+- Portico kira-kira 0.6–0.7 m lebih dekat ke Living; satu tingkap kecil sahaja di Dining; dinding depan Kitchen kosong.
+- Tingkap tepi Bedroom 4 tirus; ada tingkap tirus tambahan di belakang sekitar Bath 1; bukaan Courtyard ke Family Area nampak lebih lebar.
 
 ### Peringkat 1 — Cahaya & warna (kesan terbesar, tanpa fail tambahan)
 - [ ] Betulkan pengurusan warna (sRGB → linear) dan guna *tone mapping* ACES supaya putih tidak terbakar.
@@ -114,12 +122,14 @@ Kemasan yang dibuat atas ukuran salah perlu dibuat semula. Percanggahan yang dit
 
 ### Peringkat 2 — Bahan & kemasan
 - [ ] Lantai: jubin ruang utama, jubin anti-licin bilik air, kemasan bilik tidur, simen kaki lima, rumput courtyard.
+- [x] Bumbung limas bersambung, genting, perabung, papan tepi, sofit dan kornis portico.
 - [ ] Dinding cat bertekstur halus; jubin dinding bilik air dan dapur.
-- [ ] Bumbung genting, kaca, bingkai logam dan pintu keselamatan ikut gambar rumah.
+- [ ] Kaca, bingkai logam dan pintu keselamatan ikut gambar rumah.
 - **Siap bila**: warna dan saiz jubin sepadan dengan gambar rumah sebenar.
 
 ### Peringkat 3 — Perincian binaan
-- [ ] Siling sebenar, kornis dan skirting (siling disorok dalam pandangan auditor, seperti bumbung sekarang).
+- [x] Siling rata (kelihatan apabila mendongak; disorok apabila kamera di atas paras siling).
+- [ ] Kornis siling dan skirting.
 - [ ] Daun pintu bilik yang terbuka sendiri, tombol, ambang; gril tingkap.
 - [ ] Suis, soket, lampu, kipas siling; longkang dan paip hujan.
 
@@ -144,9 +154,9 @@ Kemasan yang dibuat atas ukuran salah perlu dibuat semula. Percanggahan yang dit
 - Guna aset berlesen CC0 sahaja; rekod sumbernya.
 
 ### Diperlukan daripada pemilik rumah
-1. Ukuran sebenar bagi empat baris dalam jadual Peringkat 0, dan tinggi siling.
+1. Tinggi siling, dan kedalaman lantai courtyard.
 2. Gambar setiap bilik dari dua sudut bertentangan, waktu siang.
-3. Gambar luar empat sisi, dan gambar dekat lantai, pintu, tingkap serta gril.
+3. Gambar dekat lantai, pintu, tingkap serta gril (gambar luar empat sisi sudah diterima).
 4. Pilihan perabot: ikut perabot sebenar, atau contoh umum.
 
 **Urutan cadangan**: Peringkat 1 boleh dimulakan segera kerana tidak bergantung pada ukuran atau gambar. Peringkat 0 berjalan serentak sebaik ukuran diterima, dan mesti siap sebelum Peringkat 2.
