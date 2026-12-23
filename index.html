@@ -56,9 +56,9 @@
             visibility: hidden;
         }
         /* Telefon: butang arah memberi laluan kepada menu yang terbuka */
-        #mobileDpad { transition: opacity 0.2s ease; }
+        #mobileDpad, #curtainPrompt { transition: opacity 0.2s ease; }
         @media (max-width: 639px) {
-            #sidebar:not(.menu-hidden) ~ #mobileDpad { opacity: 0; pointer-events: none; }
+            #sidebar:not(.menu-hidden) ~ #mobileDpad, #sidebar:not(.menu-hidden) ~ #curtainPrompt { opacity: 0; pointer-events: none; }
         }
         .mode-btn.active {
             background: #2563eb;
@@ -141,6 +141,10 @@
                 <span>Tunjuk / Sorok Perabot</span>
                 <span id="furnitureBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-mono">TUNJUK</span>
             </button>
+            <button id="btnToggleCurtains" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium transition">
+                <span>Buka / Tutup Semua Langsir</span>
+                <span id="curtainBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-mono">BUKA</span>
+            </button>
             <button id="btnToggleLabels" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium transition">
                 <span>Tunjuk / Sorok Label Ruang</span>
                 <span id="labelsBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-mono">TUNJUK</span>
@@ -180,6 +184,11 @@
             <div id="currentZoneDims" class="text-[10px] font-mono text-slate-300">12.497 × 12.192 m (41'-0" × 40'-0") • Kaki 5 rata Y=0.0m</div>
         </div>
     </div>
+
+    <!-- Muncul apabila auditor berdekatan langsir -->
+    <button id="curtainPrompt" class="dpad-btn fixed bottom-6 right-4 z-20 hidden rounded-xl px-4 py-3 text-sm font-medium shadow-lg">
+        <span id="curtainPromptText"></span> <kbd class="hidden sm:inline ml-1.5 px-1.5 py-0.5 rounded bg-slate-700 text-[10px] font-mono">F</kbd>
+    </button>
 
     <!-- Mobile Touch D-Pad (Walkthrough Mode) -->
     <div id="mobileDpad" class="fixed bottom-4 left-4 z-20 hidden select-none">
@@ -448,7 +457,7 @@ function createAuditor() {
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.50), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = 1; group.add(shadow);
 
-  let time = 0, phase = 0;
+  let time = 0, phase = 0, grab = 0;
   const cur = { ...POSES.idle }, STEP = 0.42;                                     // kain sarung: langkah pendek
   const pose = () => {
     const b = (Math.sin(time * Math.PI / 2) + 1) / 2 * cur.amp;
@@ -463,7 +472,8 @@ function createAuditor() {
     drape(reach[0], reach[1]);
     ARMS.forEach(A => {
       const p = phase + (A.s > 0 ? 0 : Math.PI);
-      A.sh.rotation.set(0.55 * cur.swing * Math.sin(p), 0, -A.s * (1 - cur.tp) * (Math.PI / 2 - cur.arm + Math.sin(time * 1.3 + A.s) * 0.012 * cur.gest));
+      const lift = A.s > 0 ? Math.sin(Math.min(1, grab) * Math.PI) : 0;               // tangan kanan menarik langsir
+      A.sh.rotation.set(0.55 * cur.swing * Math.sin(p) - 1.75 * lift, 0.35 * Math.sin(grab * Math.PI * 2) * lift, -A.s * (1 - cur.tp) * (Math.PI / 2 - cur.arm + Math.sin(time * 1.3 + A.s) * 0.012 * cur.gest));
       A.sh.position.x = A.x - A.s * 12 * PX * (1 - cur.tp);
       A.bend(cur.elbow);
     });
@@ -471,11 +481,12 @@ function createAuditor() {
   pose();
   return {
     group,
+    reach() { grab = 0.999; },
     update(dt, mode, x, groundY, z, jumpY, yaw) {
       dt = Math.max(0, Math.min(dt, 0.05));
       const k = Math.min(1, dt * 5);
       for (const key in cur) cur[key] += (POSES[mode][key] - cur[key]) * k;
-      time += dt; phase += cur.w * dt; pose();
+      time += dt; phase += cur.w * dt; grab = Math.max(0, grab - dt / 1.1); pose();
       group.position.set(x, groundY, z); group.rotation.y = yaw;
       body.position.y = jumpY; shadow.position.y = 0.012;
     }
@@ -552,7 +563,7 @@ return { createAuditor, createOrbitCamera, createMotion };
             { id: 'master',    label: 'Master Bedroom',  dims: '3.658 × 3.353 m (12\'-0" × 11\'-0")', mode: 'walk',  pos: [-4.40, 0, 2.45],   yaw: Math.PI * 0.95, pitch: -0.02 },
             { id: 'bed2',      label: 'Bedroom 2',       dims: '3.048 × 3.353 m (10\'-0" × 11\'-0")', mode: 'walk',  pos: [1.20, 0, 3.72], yaw: Math.PI * 0.80, pitch: -0.02 },
             { id: 'bed3',      label: 'Bedroom 3',       dims: '3.048 × 3.353 m (10\'-0" × 11\'-0")', mode: 'walk',  pos: [4.25, 0, 2.52],  yaw: -Math.PI * 0.80, pitch: -0.02 },
-            { id: 'bed4',      label: 'Bedroom 4',       dims: '3.048 × 3.048 m (10\'-0" × 10\'-0")', mode: 'walk',  pos: [4.72, 0, 0.0],   yaw: Math.PI / 2, pitch: -0.02 }
+            { id: 'bed4',      label: 'Bedroom 4',       dims: '3.048 × 3.048 m (10\'-0" × 10\'-0")', mode: 'walk',  pos: [4.42, 0, 0.0],   yaw: Math.PI / 2, pitch: -0.02 }
         ];
 
         function init() {
@@ -613,6 +624,8 @@ return { createAuditor, createOrbitCamera, createMotion };
             buildBathrooms();
             buildSwitches();
             buildFurniture();
+            buildSkirting();
+            buildFittings();
             applyHouseShading();
             normaliseColours();
             buildSky();
@@ -1336,6 +1349,189 @@ return { createAuditor, createOrbitCamera, createMotion };
 
         // ---- Suis: 1200 mm dari lantai, di sebelah tombol pintu. keys: l = lampu, f = kipas, h = water heater ----
         /* ---------------------------------------------------------------------
+           SKIRTING, SOKET, PAIP HUJAN, AIRCOND & LANGSIR
+           --------------------------------------------------------------------- */
+        // Skirting putih 100 mm pada setiap muka dinding dalam (bukan bilik air); terputus di bukaan pintu
+        const wallRuns = [];                 // [x1, z1, x2, z2] bahagian dinding tanpa bukaan pintu
+        function buildSkirting() {
+            const list = [], F = PLINTH_H + 0.01, H = 0.10, T = 0.012;
+            wallRuns.forEach(([x1, z1, x2, z2]) => {
+                const flat = Math.abs(z2 - z1) < 1e-6, c = flat ? z1 : x1, a = Math.min(flat ? x1 : z1, flat ? x2 : z2), b = Math.max(flat ? x1 : z1, flat ? x2 : z2);
+                SPACES.forEach(s => {
+                    if (!s.lamp || s.bath) return;
+                    const [lo, hi, w1, w2, near, far] = flat ? [s.r[0], s.r[2], s.wall[0], s.wall[2], s.r[1], s.r[3]] : [s.r[1], s.r[3], s.wall[1], s.wall[3], s.r[0], s.r[2]];
+                    const side = Math.abs(c - near) < 1e-6 ? 1 : Math.abs(c - far) < 1e-6 ? -1 : 0;
+                    const p = Math.max(a, lo + (w1 === 1 ? WALL_T / 2 : 0)), q = Math.min(b, hi - (w2 === 1 ? WALL_T / 2 : 0));
+                    if (!side || q - p < 0.02) return;
+                    const f = c + side * WALL_T / 2, g = f + side * T, u = Math.min(f, g), v = Math.max(f, g);
+                    list.push(flat ? boxGeo(p, q, F, F + H, u, v) : boxGeo(u, v, F, F + H, p, q));
+                });
+            });
+            addMerged(list, new THREE.MeshStandardMaterial({ color: 0xf6f6f3, roughness: 0.45, metalness: 0 }), scene, false).receiveShadow = true;
+        }
+
+        // Soket berkembar 13A (kedudukan cadangan). [x, z, arah hadap, tinggi]
+        const SOCKETS = [
+            [-3.00, -1.599, [0, -1], 0.60], [-2.20, -1.599, [0, -1], 0.60], [-1.28, -5.107, [0, 1], 0.30], [3.1255, -3.40, [-1, 0], 0.30], [3.1255, -0.27, [-1, 0], 0.30],
+            [3.2755, -3.42, [1, 0], 1.10], [3.2755, -4.75, [1, 0], 1.10], [5.75, -5.107, [0, 1], 1.10], [-3.72, 4.802, [0, -1], 0.30], [-3.05, 1.599, [0, 1], 0.95],
+            [-0.9915, 3.95, [1, 0], 0.30], [1.9065, 4.95, [-1, 0], 0.30], [4.20, 4.802, [0, -1], 0.30], [4.95, 1.599, [0, 1], 0.95], [4.60, 1.449, [0, -1], 0.30], [5.20, -1.449, [0, 1], 0.30]
+        ];
+        // Paip hujan PVC 90 mm di bucu belakang dan tepi. [x, z, arah keluar]
+        const DOWNPIPES = [[6.05, 4.952, [0, 1]], [2.20, 4.952, [0, 1]], [-1.29, 4.952, [0, 1]], [-6.05, 4.952, [0, 1]], [6.3235, -4.98, [1, 0]]];
+        // Aircond "back to back": unit luar betul-betul di belakang dinding unit dalam, paip menembusi satu dinding sahaja
+        const AIRCONDS = [
+            { x: -3.64, z: -1.599, n: [0, -1], w: 0.90, y: PLINTH_H + 0.01 - COURT_DROP },   // Living 2.0 HP -> courtyard
+            { x: -3.70, z: 4.802, n: [0, -1], w: 0.80, y: 0.02 },                            // Master 1.5 HP -> belakang
+            { x: 1.505, z: 6.021, n: [0, -1], w: 0.77, y: 0.02 },                            // Bedroom 2 1.0 HP -> belakang
+            { x: 4.285, z: 4.802, n: [0, -1], w: 0.77, y: 0.02 },                            // Bedroom 3 1.0 HP -> belakang
+            { x: 6.1735, z: -1.04, n: [-1, 0], w: 0.77, y: 0.02 }                            // Bedroom 4 1.0 HP -> tepi
+        ];
+        function buildFittings() {
+            const white = [], dark = [], grey = [];
+            const put = (list, m, geos) => geos.forEach(g => list.push(g.applyMatrix4(m)));
+            SOCKETS.forEach(([x, z, n, y]) => {
+                const m = wallMatrix(x, z, n), D = 0.021;
+                put(white, m, [boxGeo(-0.073, 0.073, y - 0.043, y + 0.043, 0, D), ...[-0.012, 0.012].map(u => boxGeo(u - 0.007, u + 0.007, y + 0.012, y + 0.030, D, D + 0.004))]);
+                [-0.042, 0.042].forEach(u => put(dark, m, [boxGeo(u - 0.003, u + 0.003, y + 0.002, y + 0.012, D, D + 0.0006), boxGeo(u - 0.015, u - 0.008, y - 0.018, y - 0.014, D, D + 0.0006), boxGeo(u + 0.008, u + 0.015, y - 0.018, y - 0.014, D, D + 0.0006)]));
+            });
+            DOWNPIPES.forEach(([x, z, n]) => {
+                const m = new THREE.Matrix4().makeRotationY(Math.atan2(n[0], n[1])).setPosition(x, 0, z), R = 0.045, off = 0.075, top = CEIL_Y - 0.30;
+                const slope = Math.hypot(0.30, 0.24), bend = (y, q) => new THREE.SphereGeometry(R * 1.12, 14, 10).translate(0, y, q);
+                put(white, m, [tubeGeo(R, R, top - 0.12, 0, (top + 0.12) / 2, off), bend(top, off), bend(0.13, off),
+                    new THREE.CylinderGeometry(R, R, slope, 16).rotateX(Math.atan2(0.30, 0.24)).translate(0, top + 0.12, off + 0.15), bend(top + 0.24, off + 0.30), tubeGeo(R, R, 0.08, 0, CEIL_Y - 0.04, off + 0.30),
+                    new THREE.CylinderGeometry(R, R, 0.16, 16).rotateX(Math.PI / 2 + 0.35).translate(0, 0.10, off + 0.08)]);
+                put(grey, m, [1.15, 2.2, 3.2].map(y => boxGeo(-0.055, 0.055, y - 0.012, y + 0.012, 0, off + 0.05)));
+            });
+            AIRCONDS.forEach(a => {
+                // Unit dalam, 2.45 m dari lantai
+                const m = wallMatrix(a.x, a.z, a.n), W = a.w / 2, y = 2.45, H = 0.29, D = 0.21, s = new THREE.Shape();
+                s.moveTo(0, 0); s.lineTo(0.10, 0); s.quadraticCurveTo(D - 0.03, 0.015, D - 0.005, 0.10); s.lineTo(D, H - 0.05); s.quadraticCurveTo(D, H, D - 0.05, H); s.lineTo(0, H);
+                put(white, m, [new THREE.ExtrudeGeometry(s, { depth: a.w, bevelEnabled: false, curveSegments: 8 }).rotateY(-Math.PI / 2).translate(W, y, 0)]);
+                put(dark, m, [boxGeo(-W + 0.05, W - 0.05, -0.004, 0.004, -0.032, 0.032).rotateX(-0.62).translate(0, y + 0.028, 0.158)]);
+                put(white, m, [boxGeo(-W + 0.055, W - 0.055, -0.003, 0.003, -0.026, 0.026).rotateX(-0.25).translate(0, y + 0.014, 0.170)]);
+                put(grey, m, [boxGeo(-W + 0.002, W - 0.002, y + 0.098, y + 0.101, D - 0.02, D - 0.003), boxGeo(W - 0.14, W - 0.08, y + 0.13, y + 0.145, D - 0.01, D + 0.001)]);
+                // Unit luar di atas tapak, 100 mm dari dinding
+                const b = [a.x - a.n[0] * WALL_T, a.z - a.n[1] * WALL_T], o = new THREE.Matrix4().makeRotationY(Math.atan2(-a.n[0], -a.n[1])).setPosition(b[0], a.y, b[1]);
+                const Z1 = 0.10, Z2 = 0.39, Y1 = 0.10, Y2 = 0.65, c = -0.10, cy = (Y1 + Y2) / 2;
+                put(white, o, [boxGeo(-0.39, 0.39, Y1, Y2, Z1, Z2)]);
+                put(grey, o, [boxGeo(-0.32, -0.24, 0, Y1, Z1, Z2), boxGeo(0.24, 0.32, 0, Y1, Z1, Z2), boxGeo(0.215, 0.218, Y1 + 0.01, Y2 - 0.01, Z2, Z2 + 0.001)]);
+                put(dark, o, [new THREE.CircleGeometry(0.225, 36).translate(c, cy, Z2 + 0.001), ...[0, 1, 2, 3, 4].map(i => boxGeo(0.391, 0.392, Y1 + 0.12 + i * 0.07, Y1 + 0.15 + i * 0.07, Z1 + 0.05, Z2 - 0.05))]);
+                put(grey, o, [0, 1, 2].map(i => new THREE.CircleGeometry(0.19, 10, i * Math.PI * 2 / 3, 1.25).translate(c, cy, Z2 + 0.003)));
+                put(white, o, [...[0.05, 0.095, 0.14, 0.185, 0.23].map(r => new THREE.TorusGeometry(r, 0.0035, 5, 36).translate(c, cy, Z2 + 0.014)), ...[0, 1, 2, 3].map(i => boxGeo(-0.23, 0.23, -0.004, 0.004, 0.010, 0.016).rotateZ(i * Math.PI / 4).translate(c, cy, Z2)),
+                    new THREE.CylinderGeometry(0.045, 0.045, 0.012, 20).rotateX(Math.PI / 2).translate(c, cy, Z2 + 0.014)]);
+                // Salur paip terus dari belakang unit dalam ke unit luar
+                const up = PLINTH_H + 0.01 + y + 0.10 - a.y;
+                put(white, o, [boxGeo(0.27, 0.34, 0.40, up, 0, 0.065), boxGeo(0.255, 0.355, up, up + 0.09, 0, 0.075), boxGeo(0.28, 0.33, 0.40, 0.45, 0.06, Z1)]);
+                const p = [[-0.39, 0], [0.39, Z2]].map(([u, v]) => new THREE.Vector3(u, 0, v).applyMatrix4(o));
+                colliders.push({ x1: Math.min(p[0].x, p[1].x), x2: Math.max(p[0].x, p[1].x), z1: Math.min(p[0].z, p[1].z), z2: Math.max(p[0].z, p[1].z) });
+            });
+            const mat = (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 });
+            addMerged(white, mat(0xf4f4f2, 0.42)); addMerged(grey, mat(0xa5a8aa, 0.5)); addMerged(dark, mat(0x25272a, 0.6), scene, false);
+        }
+
+        // ---- Langsir siling ke lantai pada rel siling. a..b = julat sepanjang dinding (dunia); stack = tepi tempat langsir berkumpul ----
+        const CURTAINS = [
+            { x: 0, z: -5.107, n: [0, 1], a: -4.35, b: -2.40, stack: 'ab', low: 1, color: 0xcfc6b6 },           // Living
+            { x: 0, z: -5.107, n: [0, 1], a: -0.90, b: -0.17, stack: 'a', low: 1, color: 0xcfc6b6 },            // Dining, tingkap kiri
+            { x: 0, z: -5.107, n: [0, 1], a: -0.02, b: 2.00, stack: 'ab', low: 1, door: 1, color: 0xcfc6b6 },   // Pintu utama
+            { x: 0, z: -5.107, n: [0, 1], a: 2.39, b: 3.02, stack: 'b', low: 1, color: 0xcfc6b6 },              // Dining, tingkap kanan
+            { x: -0.9915, z: 0, n: [1, 0], a: -1.36, b: 1.36, stack: 'ab', door: 1, color: 0xcfc6b6 },          // Family -> courtyard
+            { x: -6.1735, z: 0, n: [1, 0], a: 2.10, b: 4.25, stack: 'ab', color: 0x9aa79f },                    // Master, sisi
+            { x: 0, z: 1.599, n: [0, 1], a: -6.02, b: -4.53, stack: 'ab', color: 0x9aa79f },                    // Master, depan
+            { x: 0, z: 6.021, n: [0, -1], a: -0.35, b: 1.10, stack: 'a', color: 0xc7b7a2 },                     // Bedroom 2
+            { x: 6.1735, z: 0, n: [-1, 0], a: 2.45, b: 3.95, stack: 'ab', color: 0x98a5b5 },                    // Bedroom 3
+            { x: 6.1735, z: 0, n: [-1, 0], a: -0.64, b: 0.95, stack: 'b', color: 0xcbbd98 }                     // Bedroom 4
+        ];
+        let nearCurtain = null;
+        const roomAt = (x, z) => SPACES.findIndex(s => x >= s.r[0] && x <= s.r[2] && z >= s.r[1] && z <= s.r[3]);
+
+        // Lipatan-S: kain dua kali lebar bukaan; semakin rapat, semakin dalam lipatannya
+        function shapeCurtain(c) {
+            const p = c.mesh.geometry.attributes.position, q = c.mesh.geometry.attributes.normal, span = c.hi - c.lo, k = c.panels.length;
+            const full = span / k, stack = Math.max(0.15, full * 0.17), w = stack + (full - stack) * c.shut, amp = 0.040 - 0.016 * c.shut;
+            let i = 0;
+            c.panels.forEach(side => {
+                for (let r = 0; r <= c.rows; r++) {
+                    const v = r / c.rows, y = 0.015 + (c.top - 0.03 - 0.015) * v, sway = amp * (1.12 - 0.24 * v);
+                    for (let j = 0; j <= c.cols; j++) {
+                        const t = j / c.cols, ph = t * c.pleats * Math.PI * 2, dz = sway * Math.cos(ph) * c.pleats * Math.PI * 2, d = Math.hypot(w, dz);
+                        p.setXYZ(i, side < 0 ? c.lo + t * w : c.hi - t * w, y, 0.062 + sway * Math.sin(ph));
+                        q.setXYZ(i, side < 0 ? -dz / d : dz / d, 0, w / d);
+                        i++;
+                    }
+                }
+            });
+            p.needsUpdate = q.needsUpdate = true;
+        }
+        function buildCurtains(weave, rail) {
+            CURTAINS.forEach(c => {
+                const s = c.n[1] === 1 || c.n[0] === -1 ? 1 : -1, m = wallMatrix(c.x, c.z, c.n);      // x tempatan = s * arah dunia
+                c.lo = Math.min(s * c.a, s * c.b); c.hi = Math.max(s * c.a, s * c.b);
+                c.top = CEIL_Y - 0.012 - (c.low ? PLASTER_DROP : 0) - (PLINTH_H + 0.01);
+                c.panels = [...c.stack].map(e => (e === 'a' ? -1 : 1) * s);
+                c.shut = c.want = 0; c.rows = 4;
+                const full = (c.hi - c.lo) / c.panels.length;
+                c.pleats = Math.max(4, Math.round(full / 0.125)); c.cols = c.pleats * 8;
+                const verts = c.panels.length * (c.rows + 1) * (c.cols + 1), uv = new Float32Array(verts * 2), index = [];
+                let i = 0;
+                c.panels.forEach((side, n) => {
+                    const at = n * (c.rows + 1) * (c.cols + 1);
+                    for (let r = 0; r <= c.rows; r++) for (let j = 0; j <= c.cols; j++) {
+                        uv[i++] = j / c.cols * full * 2 / 0.12; uv[i++] = r / c.rows * c.top / 0.12;
+                        if (r === c.rows || j === c.cols) continue;
+                        const a = at + r * (c.cols + 1) + j, b = a + 1, d = a + c.cols + 1, e = d + 1;
+                        index.push(...(side < 0 ? [a, b, e, a, e, d] : [a, e, b, a, d, e]));
+                    }
+                });
+                const g = new THREE.BufferGeometry();
+                g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(verts * 3), 3));
+                g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(verts * 3), 3));
+                g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+                g.setIndex(index);
+                g.boundingSphere = new THREE.Sphere(new THREE.Vector3((c.lo + c.hi) / 2, c.top / 2, 0.06), Math.hypot(c.hi - c.lo, c.top) / 2 + 0.1);
+                c.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: c.color, map: weave, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }));
+                c.mesh.applyMatrix4(m);
+                c.mesh.castShadow = c.mesh.receiveShadow = true;
+                furnitureGroup.add(c.mesh);
+                shapeCurtain(c);
+                rail(m, [boxGeo(c.lo - 0.02, c.hi + 0.02, c.top - 0.030, c.top, 0.045, 0.080)]);
+                const mid = (c.a + c.b) / 2;
+                c.room = roomAt(c.n[0] ? c.x + c.n[0] * 0.4 : mid, c.n[0] ? mid : c.z + c.n[1] * 0.4);
+            });
+        }
+        const curtainGap = c => c.n[0] ? Math.hypot(player.x - c.x, player.z - Math.max(c.a, Math.min(c.b, player.z))) : Math.hypot(player.z - c.z, player.x - Math.max(c.a, Math.min(c.b, player.x)));
+        function curtainBadge() {
+            const n = CURTAINS.filter(c => c.want).length, b = document.getElementById('curtainBadge');
+            b.textContent = n === 0 ? 'BUKA' : n === CURTAINS.length ? 'TUTUP' : 'SEBAHAGIAN';
+            b.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono ' + (n ? 'bg-slate-600/40 text-slate-300' : 'bg-emerald-500/20 text-emerald-300');
+        }
+        function toggleCurtain(c = nearCurtain) {
+            if (!c) return;
+            c.want = c.want ? 0 : 1;
+            const mid = Math.max(c.a, Math.min(c.b, c.n[0] ? player.z : player.x));
+            player.facing = c.n[0] ? Math.atan2(c.x - player.x, mid - player.z) : Math.atan2(mid - player.x, c.z - player.z);   // auditor menghadap langsir
+            auditor.reach();
+            curtainBadge();
+        }
+        function updateCurtains(dt) {
+            nearCurtain = null;
+            if (currentMode === 'walk' && furnitureOn) {
+                const here = roomAt(player.x, player.z);
+                let best = 1.7;
+                CURTAINS.forEach(c => { const d = c.room === here ? curtainGap(c) : 9; if (d < best) { best = d; nearCurtain = c; } });
+            }
+            CURTAINS.forEach(c => {
+                const walkThrough = c.door && currentMode === 'walk' && curtainGap(c) < 0.75;                                        // langsir pintu memberi laluan
+                const to = walkThrough ? 0 : c.want;
+                if (Math.abs(to - c.shut) < 1e-4) return;
+                c.shut += Math.sign(to - c.shut) * Math.min(Math.abs(to - c.shut), dt * (0.25 + 1.5 * Math.sqrt(Math.abs(to - c.shut))));
+                shapeCurtain(c);
+            });
+            const b = document.getElementById('curtainPrompt'), text = nearCurtain ? (nearCurtain.want ? 'Buka langsir' : 'Tutup langsir') : '';
+            if (b.dataset.text !== text) { b.dataset.text = text; b.classList.toggle('hidden', !text); if (text) document.getElementById('curtainPromptText').textContent = text; }
+        }
+
+        /* ---------------------------------------------------------------------
            KABINET & PERABOT (gaya IKEA). Ukuran dalam meter, saiz perabot sebenar.
            Semua digabung ikut bahan (bukan ikut objek) supaya lukisan kekal sedikit.
            --------------------------------------------------------------------- */
@@ -1487,7 +1683,7 @@ return { createAuditor, createOrbitCamera, createMotion };
             }
             // ---- 2 Dining: kabinet kasut nipis 850 x 220 x 1270 ----
             {
-                const m = wallMatrix(3.1255, -4.625, [-1, 0]), w = 0.85, d = 0.22, h = 1.27;
+                const m = wallMatrix(3.1255, -4.545, [-1, 0]), w = 0.85, d = 0.22, h = 1.27;
                 carcass(m, w, 0.06, h - 0.02, d);
                 put('oak', OAK, m, [boxGeo(-w / 2, w / 2, h - 0.02, h, 0, d)]);
                 put('matte', GAP, m, [boxGeo(-w / 2 + 0.02, w / 2 - 0.02, 0, 0.06, 0, d - 0.05)]);
@@ -1622,7 +1818,7 @@ return { createAuditor, createOrbitCamera, createMotion };
 
             // ---- Sofa tiga tempat duduk 2280 x 950 x 830 ----
             {
-                const m = wallMatrix(-2.61, -5.107, [0, 1]), C = 0xa9a49b;
+                const m = wallMatrix(-2.61, -4.967, [0, 1]), C = 0xa9a49b;
                 put('fabric', C, m, [softBox(-0.93, 0.93, 0.09, 0.31, 0.04, 0.92, 0.03), softBox(-0.95, 0.95, 0.12, 0.74, 0.02, 0.26, 0.06),
                     softBox(-1.14, -0.91, 0.07, 0.60, 0.02, 0.95, 0.05), softBox(0.91, 1.14, 0.07, 0.60, 0.02, 0.95, 0.05)]);
                 for (let i = 0; i < 3; i++) {
@@ -1659,9 +1855,9 @@ return { createAuditor, createOrbitCamera, createMotion };
                 block(m, -W, W, 0, L);
             };
             bed(-4.935, 4.802, [0, -1], 1.83, 0.95, 0x8a9a92, 2);     // Master: King
-            bed(0.06, 6.021, [0, -1], 1.52, 0.84, 0xc4b19a, 2);       // Bedroom 2: Queen, kepala katil di bawah ambang tingkap
-            bed(5.36, 4.802, [0, -1], 1.52, 0.95, 0x8d9db0, 2);       // Bedroom 3: Queen
-            bed(5.585, 1.449, [0, -1], 1.07, 0.95, 0xc9b98f, 1);      // Bedroom 4: Super Single
+            bed(-0.9915, 4.93, [1, 0], 1.52, 0.95, 0xc4b19a, 2);      // Bedroom 2: Queen, tingkap di sisi katil
+            bed(5.24, 4.802, [0, -1], 1.52, 0.95, 0x8d9db0, 2);       // Bedroom 3: Queen
+            bed(5.445, 1.449, [0, -1], 1.07, 0.95, 0xc9b98f, 1);      // Bedroom 4: Super Single
 
             // ---- Bahan ----
             const grain = tileCanvas(512, 256, ctx => {
@@ -1678,6 +1874,7 @@ return { createAuditor, createOrbitCamera, createMotion };
                     ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(x, y, 4, 4);
                 }
             });
+            buildCurtains(weave, (m, geos) => put('satin', 0xe9e9e6, m, geos));
             const mats = {
                 satin: { roughness: 0.36, metalness: 0 }, matte: { roughness: 0.85, metalness: 0 }, metal: { roughness: 0.32, metalness: 0.2 },
                 oak: { roughness: 0.55, metalness: 0, map: grain }, fabric: { roughness: 0.95, metalness: 0, map: weave }
@@ -2006,7 +2203,10 @@ return { createAuditor, createOrbitCamera, createMotion };
             };
 
             openings.sort((a, b) => a.at - b.at);
-            let cursor = 0;
+            let cursor = 0, run = 0;
+            const addRun = to => { if (to > run + 0.02) wallRuns.push([run, to].flatMap(t => [x1 + dx * t / length, z1 + dz * t / length])); };
+            openings.filter(op => op.type !== 'window').forEach(op => { addRun(op.at - op.w / 2); run = op.at + op.w / 2; });
+            addRun(length);
 
             openings.forEach(op => {
                 const start = Math.max(0, op.at - op.w / 2);
@@ -2321,6 +2521,10 @@ return { createAuditor, createOrbitCamera, createMotion };
                 sash(0, w, c, c + s); sash(0, w, d - s, d); sash(0, s, c, d); sash(w - s, w, c, d);
                 pane(s, w - s, c + s, d - s, m);
             }
+            // Gril keselamatan di bahagian dalam: bar menegak ~120 mm dengan tiga palang
+            const zg = -out * 0.040, cols = Math.max(3, Math.round(op.w / 0.12)), rail = (y, t) => frame.push(boxGeo(x1, x2, y - t / 2, y + t / 2, zg - 0.004, zg + 0.004));
+            for (let i = 0; i <= cols; i++) { const x = x1 + 0.006 + (op.w - 0.012) * i / cols; frame.push(boxGeo(x - 0.006, x + 0.006, y1, y2, zg - 0.006, zg + 0.006)); }
+            [0.007, h - 0.007, ...(h > 1 ? [h * 0.25, h * 0.5, h * 0.78] : [h * 0.5])].forEach(y => rail(y1 + y, 0.014));
             addMerged(frame, matBlackFrame, group);
             addMerged(outer, matGlassOut, group, false);
             addMerged(inner, matGlass, group, false);
@@ -2738,7 +2942,7 @@ return { createAuditor, createOrbitCamera, createMotion };
                 orbitControls.enabled = false;
                 dpad.classList.remove('hidden');
 hint.innerHTML = walkView === 'third'
-                    ? '<strong class="text-white">Auditor:</strong> WASD / anak panah jalan, Shift lari, Space lompat. Seret untuk pusing kamera, seret ke atas untuk mendongak, tatal untuk zum, Q/E pusing 90°, C pusatkan, V tukar pandangan.'
+                    ? '<strong class="text-white">Auditor:</strong> WASD / anak panah jalan, Shift lari, Space lompat. Seret untuk pusing kamera, seret ke atas untuk mendongak, tatal untuk zum, Q/E pusing 90°, C pusatkan, V tukar pandangan, F buka/tutup langsir.'
                     : '<strong class="text-white">Orang pertama:</strong> WASD / anak panah jalan, Shift lari, Space lompat, seret untuk lihat sekeliling, V kembali ke auditor.';
             }
         }
@@ -3079,6 +3283,12 @@ float coverageThreshold(vec2 pixel){
                     ? 'px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-mono'
                     : 'px-2 py-0.5 rounded-md bg-slate-600/40 text-slate-300 text-[10px] font-mono';
             });
+            document.getElementById('curtainPrompt').addEventListener('click', e => { e.currentTarget.blur(); toggleCurtain(); });
+            document.getElementById('btnToggleCurtains').addEventListener('click', () => {
+                const to = CURTAINS.some(c => c.want) ? 0 : 1;
+                CURTAINS.forEach(c => { c.want = to; });
+                curtainBadge();
+            });
             document.getElementById('btnToggleLabels').addEventListener('click', () => {
                 labelsVisible = !labelsVisible;
                 labelsGroup.visible = labelsVisible;
@@ -3127,7 +3337,8 @@ float coverageThreshold(vec2 pixel){
                 if (moveKeys[e.code]) { fpState.keys[moveKeys[e.code]] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); return; }
                 if (e.code === 'Space' && !e.target.matches('button')) { e.preventDefault(); if (!e.repeat) motion.jump(); }
                 if (e.repeat) return;
-                if (e.code === 'KeyV') setWalkView(walkView === 'third' ? 'first' : 'third');
+                if (e.code === 'KeyF') toggleCurtain();
+                else if (e.code === 'KeyV') setWalkView(walkView === 'third' ? 'first' : 'third');
                 else if (walkView === 'third') {
                     if (e.code === 'KeyQ') orbitCam.rotate(-1);
                     if (e.code === 'KeyE') orbitCam.rotate(1);
@@ -3257,6 +3468,7 @@ float coverageThreshold(vec2 pixel){
             ceilingGroup.visible = roofVisible && !ghost;
             fans.forEach(f => { f.rotation.y -= dt * 2.4; });  // putaran lembut
             updateDoors(dt);
+            updateCurtains(dt);
             updateSprites(third);
 
             skyDome.position.copy(camera.position);

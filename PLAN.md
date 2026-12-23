@@ -136,13 +136,14 @@ Bahagian ini akan dikemas kini selepas Fasa 1 siap dan disemak berbanding keadaa
 ### Peringkat 3 — Perincian binaan
 - [x] Siling rata (kelihatan apabila mendongak; disorok apabila kamera di atas paras siling).
 - [x] Plaster siling Living (lampu tersembunyi) dan Dining, 200 mm lebih rendah; ruang lain siling rata dengan lampu empat segi.
-- [ ] Skirting.
+- [x] Skirting putih 100 mm di semua ruang dalam kecuali bilik air.
 - [x] Pintu bilik kayu, pintu lipat bilik air, pintu gelangsar di Terrace 2 dan courtyard (2438 mm, sama dengan Terrace 1); semua terbuka sendiri.
 - [x] Dinding luar courtyard 2438 mm (8 kaki) dari lantai courtyard, dengan enam baris batu angin 200 mm. Rumah sebenar: dinding rendah tanpa batu angin.
-- [ ] Gril tingkap.
+- [x] Gril tingkap hitam di bahagian dalam (corak cadangan; tiada gril dalam gambar rumah).
 - [x] Lampu, 8 kipas siling berpusing, dan 10 set suis (cadangan, 1200 mm dari lantai).
 - [x] Apron simen dan longkang ikut bentuk rumah (apron 700 mm, longkang 220 mm; anggaran daripada gambar).
-- [ ] Soket dan paip hujan.
+- [x] 16 soket berkembar 13A dan lima paip hujan (kedudukan cadangan; tiada paip hujan dalam gambar rumah).
+- [x] Aircond *back to back* (cadangan): Living 2.0 HP ke courtyard; Master 1.5 HP, Bedroom 2 dan Bedroom 3 1.0 HP ke belakang; Bedroom 4 1.0 HP ke tepi. Kuasa kuda ialah anggaran, perlu disahkan pemasang.
 
 ### Peringkat 4 — Kelengkapan & perabot
 - [x] Meja dapur bentuk L dengan sinki; tandas duduk, shower, water heater, singki dan cermin di dua bilik air, susunan sama (kedudukan cadangan). Tandas Bath 2 jenis pendek, 570 mm.
@@ -151,7 +152,7 @@ Bahagian ini akan dikemas kini selepas Fasa 1 siap dan disemak berbanding keadaa
 - [x] Kabinet gaya IKEA di setiap ruang, putih dan oak cerah: kabinet TV, kabinet kasut, kabinet rendah dan rak buku Family, almari dan laci setiap bilik tidur, meja kerja Bedroom 3, kabinet bawah singki. Kedudukan cadangan yang dipersetujui pemilik; semak saiz dan stok sebelum membeli.
 - [x] Sofa 2280 mm, meja makan 1400 × 800 mm dengan empat kerusi, katil King (Master), Queen (Bedroom 2 dan 3) dan Super Single (Bedroom 4).
 - [x] Butang **Tunjuk / Sorok Perabot** (kabinet dan perabot sekali gus).
-- [ ] Langsir.
+- [x] 10 langsir siling ke lantai di Living, Dining, pintu utama, Family dan semua bilik tidur; auditor boleh buka/tutup (kekunci F atau butang pada skrin).
 - [x] Perabot turut ada perlanggaran, dan laluan ke setiap bilik kekal terbuka.
 
 ### Peringkat 5 — Persekitaran luar
