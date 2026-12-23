@@ -147,9 +147,12 @@ Bahagian ini akan dikemas kini selepas Fasa 1 siap dan disemak berbanding keadaa
 ### Peringkat 4 — Kelengkapan & perabot
 - [x] Meja dapur bentuk L dengan sinki; tandas duduk, shower, water heater, singki dan cermin di dua bilik air, susunan sama (kedudukan cadangan). Tandas Bath 2 jenis pendek, 570 mm.
 - [x] Cermin bilik air memantulkan bilik dan auditor secara langsung.
-- [ ] Dapur masak, hud.
-- [ ] Boleh alih: sofa, meja makan, katil, almari, langsir. Butang **Tunjuk / Sorok Perabot**.
-- [ ] Perabot turut ada perlanggaran, dan laluan ke setiap bilik kekal terbuka.
+- [x] Dapur: dapur gas, hud, kabinet atas dan bawah, peti sejuk, oven dan pantri. Meja dapur kini bentuk U.
+- [x] Kabinet gaya IKEA di setiap ruang, putih dan oak cerah: kabinet TV, kabinet kasut, kabinet rendah dan rak buku Family, almari dan laci setiap bilik tidur, meja kerja Bedroom 3, kabinet bawah singki. Kedudukan cadangan yang dipersetujui pemilik; semak saiz dan stok sebelum membeli.
+- [x] Sofa 2280 mm, meja makan 1400 × 800 mm dengan empat kerusi, katil King (Master), Queen (Bedroom 2 dan 3) dan Super Single (Bedroom 4).
+- [x] Butang **Tunjuk / Sorok Perabot** (kabinet dan perabot sekali gus).
+- [ ] Langsir.
+- [x] Perabot turut ada perlanggaran, dan laluan ke setiap bilik kekal terbuka.
 
 ### Peringkat 5 — Persekitaran luar
 - [ ] Rumput, jalan masuk, pagar, pokok ringkas; tanaman di courtyard.
