@@ -67,7 +67,7 @@ Kiri/kanan dalam jadual ini ikut lukisan pelan; dalam model dan rumah sebenar ia
   - Tingkap sebagai bukaan bingkai ringkas (*plain frame* + kaca lutsinar).
 - [ ] **Kawalan Walkthrough**:
   - Mod **First-Person (WASD / Arrow / Touch Joystick)** dengan ketinggian mata `1.6 m` dan *wall collision* supaya tidak tembus dinding.
-  - Watak **auditor bertudung** + kamera orbit orang ketiga daripada `hl-byte-tech/adaf-x` (lalai); tekan `V` untuk tukar ke First-Person.
+  - Watak **auditor bertudung** (ikut gambar rujukan pemilik) + kamera orbit orang ketiga daripada `hl-byte-tech/adaf-x` (lalai); tekan `V` untuk tukar ke First-Person.
   - Mod **Top-Down / Orbit** untuk membandingkan susun atur 3D secara terus dengan imej pelan lantai.
 
 ---
@@ -121,20 +121,33 @@ Bahagian ini akan dikemas kini selepas Fasa 1 siap dan disemak berbanding keadaa
 - **Siap bila**: bucu dinding jelas di luar dan dalam; tiada kawasan putih kosong yang besar.
 
 ### Peringkat 2 — Bahan & kemasan
-- [ ] Lantai: jubin ruang utama, jubin anti-licin bilik air, kemasan bilik tidur, simen kaki lima, rumput courtyard.
+- [x] Lantai marmar putih segi empat sama di semua ruang dalam (termasuk bilik tidur dan dapur). Saiz muktamad **800 × 800 mm**, kira-kira 196 keping (125 m²), belum termasuk simpanan untuk pecah.
+- [x] Bilik air *full tile*: lantai corak hitam putih 200 mm, dinding putih timbul 600 × 300 mm hingga siling.
+- [x] Mozek corak kelabu 200 mm pada semua tangga, termasuk anak tangga courtyard.
+- [x] Lantai courtyard guna mozek sama dengan tangga (bukan rumput).
+- [x] Chandelier Dining, diameter 600 mm, di sebelah Kitchen; kipas Dining dianjak ke arah Living.
+- [ ] Lantai teres.
 - [x] Bumbung limas bersambung, genting, perabung, papan tepi, sofit dan kornis portico.
-- [ ] Dinding cat bertekstur halus; jubin dinding bilik air dan dapur.
+- [x] Dinding dalam bersih; garis hiasan hanya pada dinding luar Living, sekitar teres dan Master (ikut gambar).
+- [x] Mozek dinding dapur, warna cerah.
 - [ ] Kaca, bingkai logam dan pintu keselamatan ikut gambar rumah.
 - **Siap bila**: warna dan saiz jubin sepadan dengan gambar rumah sebenar.
 
 ### Peringkat 3 — Perincian binaan
 - [x] Siling rata (kelihatan apabila mendongak; disorok apabila kamera di atas paras siling).
-- [ ] Kornis siling dan skirting.
-- [ ] Daun pintu bilik yang terbuka sendiri, tombol, ambang; gril tingkap.
-- [ ] Suis, soket, lampu, kipas siling; longkang dan paip hujan.
+- [x] Plaster siling Living (lampu tersembunyi) dan Dining, 200 mm lebih rendah; ruang lain siling rata dengan lampu empat segi.
+- [ ] Skirting.
+- [x] Pintu bilik kayu, pintu lipat bilik air, pintu gelangsar di Terrace 2 dan courtyard (2438 mm, sama dengan Terrace 1); semua terbuka sendiri.
+- [x] Dinding luar courtyard 2438 mm (8 kaki) dari lantai courtyard, dengan enam baris batu angin 200 mm. Rumah sebenar: dinding rendah tanpa batu angin.
+- [ ] Gril tingkap.
+- [x] Lampu, 8 kipas siling berpusing, dan 10 set suis (cadangan, 1200 mm dari lantai).
+- [x] Apron simen dan longkang ikut bentuk rumah (apron 700 mm, longkang 220 mm; anggaran daripada gambar).
+- [ ] Soket dan paip hujan.
 
 ### Peringkat 4 — Kelengkapan & perabot
-- [ ] Tetap: kabinet dapur, sinki, dapur masak, tandas, singki, pancuran.
+- [x] Meja dapur bentuk L dengan sinki; tandas duduk, shower, water heater, singki dan cermin di dua bilik air, susunan sama (kedudukan cadangan). Tandas Bath 2 jenis pendek, 570 mm.
+- [x] Cermin bilik air memantulkan bilik dan auditor secara langsung.
+- [ ] Dapur masak, hud.
 - [ ] Boleh alih: sofa, meja makan, katil, almari, langsir. Butang **Tunjuk / Sorok Perabot**.
 - [ ] Perabot turut ada perlanggaran, dan laluan ke setiap bilik kekal terbuka.
 
@@ -149,7 +162,7 @@ Bahagian ini akan dikemas kini selepas Fasa 1 siap dan disemak berbanding keadaa
 
 ### Kekangan teknikal
 - Kekal dengan Three.js r128; bahan baharu mesti melalui `applyCutaway()` supaya dinding masih terbuka di hadapan kamera.
-- Auditor kekal gaya *low-poly* asal adaf-x; hanya rumah yang dijadikan realistik.
+- Auditor dibina daripada gambar rujukan pemilik (tanpa tanda nama, poket dan pen), tinggi 1.55 m; bahagian belakang dan sisi ialah tafsiran kerana gambar hanya menunjukkan depan.
 - Peringkat 1 boleh kekal dalam satu fail. Tekstur gambar dan model perabot (Peringkat 2 dan 4) memerlukan folder `assets/`, dan ketika itu `index.html` perlu dibuka melalui laman web atau server, bukan klik dua kali.
 - Guna aset berlesen CC0 sahaja; rekod sumbernya.
 
