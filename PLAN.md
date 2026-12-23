@@ -114,10 +114,10 @@ Bahagian ini akan dikemas kini selepas Fasa 1 siap dan disemak berbanding keadaa
 - Tingkap tepi Bedroom 4 tirus; ada tingkap tirus tambahan di belakang sekitar Bath 1; bukaan Courtyard ke Family Area nampak lebih lebar.
 
 ### Peringkat 1 — Cahaya & warna (kesan terbesar, tanpa fail tambahan)
-- [ ] Betulkan pengurusan warna (sRGB → linear) dan guna *tone mapping* ACES supaya putih tidak terbakar.
-- [ ] Langit bergradien sebagai sumber cahaya persekitaran dan pantulan kaca/lantai.
-- [ ] Imbangkan matahari, bayang lembut, dan lampu siling hangat di setiap bilik.
-- [ ] Bayang sentuhan di sudut dinding-lantai dan bawah perabot.
+- [x] Betulkan pengurusan warna (sRGB → linear) dan guna *tone mapping* ACES supaya putih tidak terbakar.
+- [x] Langit bergradien sebagai sumber cahaya persekitaran dan pantulan kaca/lantai.
+- [x] Imbangkan matahari, bayang lembut, dan lampu siling hangat di setiap bilik.
+- [x] Bayang sentuhan di sudut dinding-lantai, kaki rumah dan bawah cucur atap (bawah perabot menyusul di Peringkat 4).
 - **Siap bila**: bucu dinding jelas di luar dan dalam; tiada kawasan putih kosong yang besar.
 
 ### Peringkat 2 — Bahan & kemasan

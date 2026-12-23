@@ -911,8 +911,8 @@ return { createAuditor, createOrbitCamera, createMotion };
 
             // Scene & Sky
             scene = new THREE.Scene();
-            scene.background = new THREE.Color(0xcce2f6);
-            scene.fog = new THREE.Fog(0xcce2f6, 32, 85);
+            scene.background = new THREE.Color(HORIZON);
+            scene.fog = new THREE.Fog(HORIZON, 26, 72);
 
             // Camera
             camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.05, 140);
@@ -925,6 +925,8 @@ return { createAuditor, createOrbitCamera, createMotion };
             renderer.shadowMap.enabled = true;
             renderer.shadowMap.type = THREE.PCFSoftShadowMap;
             renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 0.98;
             container.appendChild(renderer.domElement);
 
             // OrbitControls
@@ -957,7 +959,10 @@ return { createAuditor, createOrbitCamera, createMotion };
             buildDimensionAnnotations();
             buildPlanOverlay();
 
-            applyCutaway();
+            buildCeilingLamps();
+            applyHouseShading();
+            normaliseColours();
+            buildSky();
             auditor = AdafX.createAuditor();
             auditor.group.visible = false;
             scene.add(auditor.group);
@@ -1032,48 +1037,127 @@ return { createAuditor, createOrbitCamera, createMotion };
             return { map, bump };
         }
 
+        const HORIZON = 0xd9e6ee;                       // warna ufuk langit = warna kabus
+        const SUN_POS = new THREE.Vector3(16, 25, -18);
+        let skyDome, matLamp;
+
         function setupLights() {
-            const hemi = new THREE.HemisphereLight(0xf8fafc, 0x64748b, 0.80);
-            hemi.position.set(0, 24, 0);
-            scene.add(hemi);
-
-            const sun = new THREE.DirectionalLight(0xfffaf0, 0.95);
-            sun.position.set(16, 25, -18);
+            // Matahari sahaja; cahaya teduh datang daripada langit (buildSky)
+            const sun = new THREE.DirectionalLight(new THREE.Color(0xfff1dc).convertSRGBToLinear(), 1.55);
+            sun.position.copy(SUN_POS);
             sun.castShadow = true;
-            sun.shadow.mapSize.width = 2048;
-            sun.shadow.mapSize.height = 2048;
-            sun.shadow.camera.near = 2;
-            sun.shadow.camera.far = 65;
-            const d = 18;
-            sun.shadow.camera.left = -d;
-            sun.shadow.camera.right = d;
-            sun.shadow.camera.top = d;
-            sun.shadow.camera.bottom = -d;
-            sun.shadow.bias = -0.0004;
+            sun.shadow.mapSize.set(2048, 2048);
+            const c = sun.shadow.camera, d = 12.5;
+            c.near = 8; c.far = 60;
+            c.left = -d; c.right = d; c.top = d; c.bottom = -d;
+            sun.shadow.bias = -0.0003;
+            sun.shadow.normalBias = 0.02;
+            sun.shadow.radius = 2;
             scene.add(sun);
+        }
 
-            const fill = new THREE.DirectionalLight(0xdbeafe, 0.35);
-            fill.position.set(-14, 12, 14);
-            scene.add(fill);
+        // Langit bergradien dengan awan nipis; turut menjadi cahaya persekitaran dan pantulan kaca
+        function buildSky() {
+            const W = 1024, H = 512, c = document.createElement('canvas');
+            c.width = W; c.height = H;
+            const ctx = c.getContext('2d'), img = ctx.createImageData(W, H), px = img.data;
+            const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+            const mix = (a, b, t) => a + (b - a) * t, smooth = t => t * t * (3 - 2 * t);
+            const step = (a, b, v) => smooth(Math.max(0, Math.min(1, (v - a) / (b - a))));
+            const noise = (x, y, z) => {
+                const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = smooth(x - X), v = smooth(y - Y), w = smooth(z - Z);
+                const row = (b, k) => mix(hash(X, Y + b, Z + k), hash(X + 1, Y + b, Z + k), u);
+                return mix(mix(row(0, 0), row(1, 0), v), mix(row(0, 1), row(1, 1), v), w);
+            };
+            const zenith = [74, 134, 200], middle = [146, 188, 226], edge = [217, 230, 238], soil = [112, 104, 96];
+            for (let y = 0; y < H; y++) {
+                const el = Math.PI * (0.5 - (y + 0.5) / H), up = Math.sin(el), r = Math.cos(el);
+                for (let x = 0; x < W; x++) {
+                    const k = (y * W + x) * 4;
+                    let col;
+                    if (up < 0) col = edge.map((v, i) => mix(v, soil[i], step(0.22, 0.40, -up)));
+                    else {
+                        col = up < 0.35 ? edge.map((v, i) => mix(v, middle[i], step(0, 0.35, up))) : middle.map((v, i) => mix(v, zenith[i], step(0.35, 1, up)));
+                        if (up > 0.04) {
+                            const a = x / W * Math.PI * 2, s = 1.5 / (up + 0.25), nx = Math.cos(a) * r * s * 2, nz = Math.sin(a) * r * s * 2;
+                            const f = noise(nx, 3, nz) * 0.55 + noise(nx * 2.1, 9, nz * 2.1) * 0.28 + noise(nx * 4.3, 17, nz * 4.3) * 0.17;
+                            const cloud = step(0.50, 0.78, f) * 0.75 * step(0.04, 0.2, up);
+                            col = col.map(v => mix(v, 250, cloud));
+                        }
+                    }
+                    px[k] = col[0]; px[k + 1] = col[1]; px[k + 2] = col[2]; px[k + 3] = 255;
+                }
+            }
+            ctx.putImageData(img, 0, 0);
+            const tex = new THREE.CanvasTexture(c);
+            tex.encoding = THREE.sRGBEncoding;
+            skyDome = new THREE.Mesh(new THREE.SphereGeometry(120, 32, 24), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
+            skyDome.renderOrder = -1;
+
+            const envScene = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer);
+            envScene.add(skyDome);
+            scene.environment = pmrem.fromScene(envScene, 0, 0.1, 200).texture;
+            pmrem.dispose();
+            scene.add(skyDome);
+        }
+
+        // Warna hex & tekstur ditulis dalam sRGB; pencahayaan memerlukan nilai linear
+        function normaliseColours() {
+            const done = new Set();
+            scene.traverse(o => {
+                const m = o.material;
+                if (!m || done.has(m)) return;
+                done.add(m);
+                if (m.color) m.color.convertSRGBToLinear();
+                if (m.map) m.map.encoding = THREE.sRGBEncoding;
+                if (o.isSprite || o.isLine) m.toneMapped = false;
+            });
+        }
+
+        // Ruang untuk lampu & bayang sentuhan. wall = ada dinding pada [x1, z1, x2, z2]; ambient = bahagian cahaya langit yang masuk
+        const SPACES = [
+            { r: [-5.0295, -5.182, -1.0665, -1.524], wall: [1, 1, 0, 1], lamp: 1.0, ambient: 0.62 },   // Living
+            { r: [-1.0665, -5.182,  3.2005, -1.524], wall: [0, 1, 1, 0], lamp: 1.0, ambient: 0.62 },   // Dining
+            { r: [ 3.2005, -5.182,  6.2485, -1.524], wall: [1, 1, 1, 1], lamp: 1.0, ambient: 0.62 },   // Kitchen
+            { r: [-1.0665, -1.524,  3.2005,  2.743], wall: [1, 0, 1, 1], lamp: 1.1, ambient: 0.58 },   // Family Area + laluan
+            { r: [ 3.2005, -1.524,  6.2485,  1.524], wall: [1, 1, 1, 1], lamp: 0.9, ambient: 0.62 },   // Bedroom 4
+            { r: [-6.2485,  1.524, -2.5905,  4.877], wall: [1, 1, 0.5, 1], lamp: 0.9, ambient: 0.62 }, // Master Bedroom
+            { r: [-2.5905,  1.524, -1.0665,  2.743], wall: [0, 1, 1, 1], lamp: 0.45, ambient: 0.55 },  // Ruang masuk Master
+            { r: [-2.5905,  2.743, -1.0665,  4.877], wall: [1, 1, 1, 1], lamp: 0.6, ambient: 0.55 },   // Bath 1
+            { r: [-1.0665,  2.743,  1.9815,  6.096], wall: [1, 1, 1, 1], lamp: 0.9, ambient: 0.62 },   // Bedroom 2
+            { r: [ 1.9815,  2.743,  3.2005,  4.877], wall: [1, 1, 1, 1], lamp: 0.55, ambient: 0.55 },  // Bath 2
+            { r: [ 3.2005,  1.524,  6.2485,  4.877], wall: [1, 1, 1, 1], lamp: 0.9, ambient: 0.62 },   // Bedroom 3
+            { r: [-4.1145, -1.524, -1.0665,  1.524], wall: [1, 1, 1, 1], lamp: 0, ambient: 0.90 },     // Courtyard
+            { r: [-6.2485, -4.572, -5.0295, -2.134], wall: [0, 0, 1, 0], lamp: 0, ambient: 0.80 },     // Terrace 1
+            { r: [-0.1520, -6.096,  2.2860, -5.182], wall: [0, 0, 0, 1], lamp: 0, ambient: 0.80 }      // Terrace 2
+        ];
+
+        function buildCeilingLamps() {
+            matLamp = new THREE.MeshBasicMaterial({ color: 0xfff3dc, toneMapped: false });
+            SPACES.filter(s => s.lamp).forEach(s => {
+                const m = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.05, 24), matLamp);
+                m.position.set((s.r[0] + s.r[2]) / 2, CEIL_Y - 0.025, (s.r[1] + s.r[3]) / 2);
+                roofGroup.add(m);
+            });
         }
 
         function setupMaterials() {
             const groovedTex = createGroovedWallTexture();
             const roofTex = createRoofTileTextures();
 
-            matWallExt     = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.82, metalness: 0.02 });
-            matWallGrooved = new THREE.MeshStandardMaterial({ map: groovedTex, color: 0xffffff, roughness: 0.82, metalness: 0.02 });
-            matWallTrim    = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.72, metalness: 0.02 });
-            matPillar     = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.60, metalness: 0.04 });
-            matBlackFrame = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.42, metalness: 0.38 });
-            matGlass      = new THREE.MeshPhysicalMaterial({ color: 0x0f172a, transparent: true, opacity: 0.50, roughness: 0.1, metalness: 0.2 });
+            matWallExt     = new THREE.MeshStandardMaterial({ color: 0xf0f0ec, roughness: 0.82, metalness: 0.02 });
+            matWallGrooved = new THREE.MeshStandardMaterial({ map: groovedTex, color: 0xf4f4f0, roughness: 0.82, metalness: 0.02 });
+            matWallTrim    = new THREE.MeshStandardMaterial({ color: 0xecece8, roughness: 0.72, metalness: 0.02 });
+            matPillar     = new THREE.MeshStandardMaterial({ color: 0xf3f3ef, roughness: 0.60, metalness: 0.04 });
+            matBlackFrame = new THREE.MeshStandardMaterial({ color: 0x25272b, roughness: 0.42, metalness: 0.38 });
+            matGlass      = new THREE.MeshStandardMaterial({ color: 0x0f172a, transparent: true, opacity: 0.50, roughness: 0.1, metalness: 0.2 });
             matRoof       = new THREE.MeshStandardMaterial({ map: roofTex.map, bumpMap: roofTex.bump, bumpScale: 0.02, roughness: 0.78, metalness: 0.05 });
             matRoofWhite  = new THREE.MeshStandardMaterial({ color: 0xe8ebef, roughness: 0.85, metalness: 0 });
-            matRoofRidge  = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x6d6b70).convertSRGBToLinear(), roughness: 0.75, metalness: 0.05 });
-            matGround     = new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.96, metalness: 0.0 });
-            matApron      = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.88, metalness: 0.0 });
-            matDrain      = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.90, metalness: 0.0 });
-            matStepTile   = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.36, metalness: 0.22 });
+            matRoofRidge  = new THREE.MeshStandardMaterial({ color: 0xa3a2a4, roughness: 0.75, metalness: 0.05 });
+            matGround     = new THREE.MeshStandardMaterial({ color: 0x5c5c5e, roughness: 0.96, metalness: 0.0 });
+            matApron      = new THREE.MeshStandardMaterial({ color: 0xb4b4ae, roughness: 0.88, metalness: 0.0 });
+            matDrain      = new THREE.MeshStandardMaterial({ color: 0xa3a39d, roughness: 0.90, metalness: 0.0 });
+            matStepTile   = new THREE.MeshStandardMaterial({ color: 0x4a4a4c, roughness: 0.36, metalness: 0.22 });
             matSconce     = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.38, metalness: 0.55 });
         }
 
@@ -1163,24 +1247,24 @@ return { createAuditor, createOrbitCamera, createMotion };
             addPlinthBox(2.2860, -6.096,  -0.1520, -5.182);  // Terrace 2 (8' x 3')
 
             // Barisan depan
-            addFloorSlab( -5.0295, -4.572,  -6.2485, -2.134, 0x334155);  // Terrace 1
-            addFloorSlab( -1.0665, -5.182,  -5.0295, -1.524, 0xf1f5f9);  // Living (13' x 12')
-            addFloorSlab(2.2860, -6.096,  -0.1520, -5.182, 0x334155);  // Terrace 2
-            addFloorSlab(3.2005, -5.182,  -1.0665, -1.524, 0xe2e8f0);  // Dining (14' x 12')
-            addFloorSlab(6.2485, -5.182, 3.2005, -1.524, 0xcbd5e1);  // Kitchen (10' x 12')
+            addFloorSlab( -5.0295, -4.572,  -6.2485, -2.134, 0x5a5c60);  // Terrace 1
+            addFloorSlab( -1.0665, -5.182,  -5.0295, -1.524, 0xe9e6e0);  // Living (13' x 12')
+            addFloorSlab(2.2860, -6.096,  -0.1520, -5.182, 0x5a5c60);  // Terrace 2
+            addFloorSlab(3.2005, -5.182,  -1.0665, -1.524, 0xe9e6e0);  // Dining (14' x 12')
+            addFloorSlab(6.2485, -5.182, 3.2005, -1.524, 0xd3d0ca);  // Kitchen (10' x 12')
 
             // Barisan tengah
-            addFloorSlab( -1.0665, -1.524,  -4.1145,  1.524, 0x4ade80, -COURT_DROP); // Courtyard (10' x 10')
-            addFloorSlab(3.2005, -1.524,  -1.0665,  2.743, 0xf8fafc);  // Family Area + laluan 4'
-            addFloorSlab( -1.0665,  1.524,  -2.5905,  2.743, 0xf8fafc);  // Ruang masuk Master, depan Bath 1
-            addFloorSlab(6.2485, -1.524, 3.2005,  1.524, 0xfef3c7);  // Bedroom 4 (10' x 10')
+            addFloorSlab( -1.0665, -1.524,  -4.1145,  1.524, 0x7d9a55, -COURT_DROP); // Courtyard (10' x 10')
+            addFloorSlab(3.2005, -1.524,  -1.0665,  2.743, 0xe9e6e0);  // Family Area + laluan 4'
+            addFloorSlab( -1.0665,  1.524,  -2.5905,  2.743, 0xe9e6e0);  // Ruang masuk Master, depan Bath 1
+            addFloorSlab(6.2485, -1.524, 3.2005,  1.524, 0xdccfb8);  // Bedroom 4 (10' x 10')
 
             // Barisan belakang
-            addFloorSlab( -2.5905,  1.524,  -6.2485,  4.877, 0xfef3c7);  // Master Bedroom (12' x 11')
-            addFloorSlab( -1.0665,  2.743,  -2.5905,  4.877, 0x475569);  // Bath 1 (5' x 7')
-            addFloorSlab(1.9815,  2.743,  -1.0665,  6.096, 0xfef3c7);  // Bedroom 2 (10' x 11')
-            addFloorSlab(3.2005,  2.743, 1.9815,  4.877, 0x475569);  // Bath 2 (4' x 7')
-            addFloorSlab(6.2485,  1.524, 3.2005,  4.877, 0xfef3c7);  // Bedroom 3 (10' x 11')
+            addFloorSlab( -2.5905,  1.524,  -6.2485,  4.877, 0xdccfb8);  // Master Bedroom (12' x 11')
+            addFloorSlab( -1.0665,  2.743,  -2.5905,  4.877, 0x8a8d90);  // Bath 1 (5' x 7')
+            addFloorSlab(1.9815,  2.743,  -1.0665,  6.096, 0xdccfb8);  // Bedroom 2 (10' x 11')
+            addFloorSlab(3.2005,  2.743, 1.9815,  4.877, 0x8a8d90);  // Bath 2 (4' x 7')
+            addFloorSlab(6.2485,  1.524, 3.2005,  4.877, 0xdccfb8);  // Bedroom 3 (10' x 11')
 
             // Dua anak tangga courtyard sepanjang dinding Family Area
             for (let i = 0; i < 2; i++) {
@@ -1977,15 +2061,28 @@ hint.innerHTML = walkView === 'third'
             }));
         }
 
-        // Potongan adaf-x: buka laluan pandangan antara kamera dan auditor pada dinding, tiang & bumbung
-        function applyCutaway() {
+        // Shader rumah: bayang sentuhan & lampu bilik (SPACES), serta potongan adaf-x.
+        // Potongan: buka laluan pandangan antara kamera dan auditor pada dinding, tiang & bumbung
+        function applyHouseShading() {
+            const N = SPACES.length;
+            const rooms = { value: SPACES.map(s => new THREE.Vector4(...s.r)) };
+            const walls = { value: SPACES.map(s => new THREE.Vector4(...s.wall)) };
+            const lamps = { value: SPACES.map(s => new THREE.Vector2(s.lamp, s.ambient)) };
+            const f = v => v.toFixed(4);
             const patch = shader => {
                 shader.uniforms.uCutaway = cutaway;
-                shader.vertexShader = 'varying vec3 vCutW;\n' + shader.vertexShader.replace('#include <project_vertex>',
-                    '#include <project_vertex>\n vCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+                shader.uniforms.uRooms = rooms;
+                shader.uniforms.uWalls = walls;
+                shader.uniforms.uLamps = lamps;
+                shader.vertexShader = 'varying vec3 vCutW;\nvarying vec3 vCutN;\n' + shader.vertexShader.replace('#include <project_vertex>',
+                    '#include <project_vertex>\n vCutW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vCutN = mat3(modelMatrix) * objectNormal;');
                 shader.fragmentShader = `
 varying vec3 vCutW;
+varying vec3 vCutN;
 uniform vec4 uCutaway;
+uniform vec4 uRooms[${N}];
+uniform vec4 uWalls[${N}];
+uniform vec2 uLamps[${N}];
 float bayer2(vec2 p){ return mod(2.0*p.x + 3.0*p.y, 4.0); }
 float coverageThreshold(vec2 pixel){
   vec2 p = floor(mod(pixel, 4.0));
@@ -2004,10 +2101,55 @@ float coverageThreshold(vec2 pixel){
       * (1.0 - smoothstep(uCutaway.w, uCutaway.w + 0.18, vCutW.y));
     if (opening > coverageThreshold(gl_FragCoord.xy)) discard;
     cutEdge = opening * (1.0 - opening) * 0.35;
+  }`).replace('#include <aomap_fragment>', `#include <aomap_fragment>
+  {
+    vec3 wn = normalize(vCutN);
+    vec3 wp = vCutW + wn * 0.1;                 // muka dinding dikira sebagai sebahagian ruang di hadapannya
+    float ao = 1.0, sky = 1.0, away = 100.0;
+    vec3 lampLight = vec3(0.0);
+    bool inside = false;
+    vec4 r = vec4(0.0), wall = vec4(0.0);
+    vec2 lamp = vec2(0.0);
+    bool level = wp.y > ${f(PLINTH_H - COURT_DROP)} && wp.y < ${f(CEIL_Y + 0.02)};
+    // Gelung hanya mencari ruang; kiraan berat dibuat sekali selepasnya
+    for (int i = 0; i < ${N}; i++) {
+      vec4 q = uRooms[i];
+      vec2 gap = max(max(q.xy - wp.xz, wp.xz - q.zw), 0.0);
+      float g2 = dot(gap, gap);
+      away = min(away, g2);
+      if (level && g2 == 0.0) { inside = true; r = q; wall = uWalls[i]; lamp = uLamps[i]; break; }
+    }
+    away = sqrt(away);
+    if (inside) {
+      vec4 d = vec4(wp.xz - r.xy, r.zw - wp.xz);
+      vec4 facing = vec4(1.0 - abs(wn.xz), 1.0 - abs(wn.xz));
+      vec4 occ = 1.0 - 0.42 * wall * facing * exp(-d / 0.32);
+      float side = 1.0 - abs(wn.y);
+      ao = occ.x * occ.y * occ.z * occ.w * (1.0 - 0.38 * side * exp(-max(wp.y - ${f(PLINTH_H)}, 0.0) / 0.30));
+      sky = lamp.y;
+      if (lamp.x > 0.0) {
+        ao *= 1.0 - 0.30 * side * exp(-max(${f(CEIL_Y)} - wp.y, 0.0) / 0.30);
+        vec3 toLamp = vec3((r.x + r.z) * 0.5, ${f(CEIL_Y - 0.15)}, (r.y + r.w) * 0.5) - vCutW;
+        float d2 = dot(toLamp, toLamp);
+        float lit = max(dot(wn, toLamp) / sqrt(d2), 0.0) / (1.0 + 0.30 * d2) + 0.10;  // + pantulan dalam bilik
+        lampLight = vec3(1.0, 0.86, 0.70) * lamp.x * lit * 0.85;
+      }
+    }
+    if (!inside && wp.y < ${f(CEIL_Y)}) {
+      if (wn.y > 0.5) ao = 1.0 - 0.50 * exp(-away / 0.45) * (1.0 - smoothstep(0.1, 0.5, vCutW.y));  // tanah di kaki rumah
+      else if (away < 0.8) ao = (1.0 - 0.38 * exp(-max(wp.y, 0.0) / 0.30)) * (1.0 - 0.35 * exp(-(${f(CEIL_Y)} - wp.y) / 0.45)); // kaki dinding & bawah cucur atap
+    }
+    // Cahaya langit dipantul dinding putih sebelum sampai ke dalam: lebih neutral, kurang biru
+    float grey = dot(reflectedLight.indirectDiffuse, vec3(0.2126, 0.7152, 0.0722));
+    float base = max(dot(material.diffuseColor, vec3(0.2126, 0.7152, 0.0722)), 0.001);
+    reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, grey * material.diffuseColor / base, sky < 0.7 ? 0.85 : 0.72);
+    reflectedLight.indirectDiffuse *= ao * (sky < 0.7 ? sky : sky * 1.25);
+    reflectedLight.indirectSpecular *= ao * (sky < 0.7 ? 0.35 : sky);
+    reflectedLight.directDiffuse = reflectedLight.directDiffuse * mix(1.0, ao, 0.35) + material.diffuseColor * lampLight * ao;
   }`).replace('#include <dithering_fragment>', `#include <dithering_fragment>
   gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.259, 0.282, 0.290), cutEdge);`);
             };
-            scene.traverse(o => { if (o.isMesh && o.material !== matGround) o.material.onBeforeCompile = patch; });
+            scene.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material.onBeforeCompile = patch; });
         }
 
         function teleportToZone(zone) {
@@ -2237,8 +2379,22 @@ float coverageThreshold(vec2 pixel){
             }
         }
 
+        // Peranti perlahan (telefon): kurangkan ketajaman berperingkat jika purata bingkai melebihi 28 ms
+        const pace = { last: 0, sum: 0, n: 0 };
+        function adaptResolution(now) {
+            const ms = now - pace.last;
+            pace.last = now;
+            if (ms > 250) return; // tab baru dibuka semula
+            pace.sum += ms;
+            if (++pace.n < 60) return;
+            const slow = pace.sum / pace.n > 28, ratio = renderer.getPixelRatio();
+            pace.sum = pace.n = 0;
+            if (slow && ratio > 1) renderer.setPixelRatio(Math.max(1, ratio * 0.8));
+        }
+
         function animate() {
             requestAnimationFrame(animate);
+            adaptResolution(performance.now());
             const dt = Math.min(clock.getDelta(), 0.05);
 
             if (currentMode === 'orbit') {
@@ -2254,10 +2410,11 @@ float coverageThreshold(vec2 pixel){
             // Kamera di bawah siling (mendongak): siling dan bumbung kelihatan seperti biasa.
             roofGroup.visible = roofVisible;
             const ghost = third && isInsideRaisedHouse(player.x, player.z) && camera.position.y > CEIL_Y - 0.15;
-            [matRoof, matRoofRidge, matRoofWhite].forEach(m => { m.colorWrite = m.depthWrite = !ghost; });
+            [matRoof, matRoofRidge, matRoofWhite, matLamp].forEach(m => { m.colorWrite = m.depthWrite = !ghost; });
             updateDoors(dt);
             updateSprites(third);
 
+            skyDome.position.copy(camera.position);
             renderer.render(scene, camera);
         }
 
