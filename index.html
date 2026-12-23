@@ -530,7 +530,7 @@ return { createAuditor, createOrbitCamera, createMotion };
         let auditor, motion, orbitCam;
 
         // Shared Materials
-        let matWallExt, matMarble, matBathFloor, matRoomDoor, matBathDoor, matSlideGlass, matSteel, matWallTrim, matPillar, matBlackFrame, matGlass, matRoof, matRoofRidge, matRoofWhite, matGround, matApron, matDrain, matKerb, matStepTile, matSconce;
+        let matWallExt, matMarble, matBathFloor, matRoomDoor, matBathDoor, matSlideGlass, matSteel, matTerrace, matGlassOut, matSafety, matWallTrim, matPillar, matBlackFrame, matGlass, matRoof, matRoofRidge, matRoofWhite, matGround, matApron, matDrain, matKerb, matStepTile, matSconce;
 
         // Paksi: berdiri di luar pintu utama menghadap ke dalam (+Z), kiri = +X dan kanan = -X.
         // Rumah sebenar ialah cermin pelan: Living di kanan (-X), Kitchen di kiri (+X). Ukuran & bukaan ikut pelan.
@@ -672,6 +672,41 @@ return { createAuditor, createOrbitCamera, createMotion };
                     for (let i = 0; i < 3; i++) vein(-20 + rnd() * 80, -S * 0.55 + i * S * 0.46 + rnd() * 110, dir, 62, 1.0 + rnd() * 1.8, 0.35 + rnd() * 0.4, 1);
                     ctx.restore();
                     ctx.strokeStyle = '#bdbdbb';     // sambungan halus antara keping
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect((t % 2) * S, (t >> 1) * S, S, S);
+                }
+            });
+        }
+
+        // Lantai teres (gambar portico): marmar kelabu arang berkilat 600 x 600 mm, urat halus dan sambungan cerah
+        function createTerraceTexture() {
+            let seed = 23;
+            const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+            const S = 512;
+            return tileCanvas(S * 2, S * 2, ctx => {
+                for (let t = 0; t < 4; t++) {
+                    ctx.save();
+                    ctx.translate((t % 2) * S, (t >> 1) * S);
+                    ctx.beginPath(); ctx.rect(0, 0, S, S); ctx.clip();
+                    ctx.fillStyle = ['#5b5a5a', '#585757', '#5e5d5d', '#595858'][t];
+                    ctx.fillRect(0, 0, S, S);
+                    for (let i = 0; i < 46; i++) {
+                        const x = rnd() * S, y = rnd() * S, r = 30 + rnd() * 90, k = rnd() > 0.5 ? '118,118,119' : '57,56,57';
+                        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+                        g.addColorStop(0, `rgba(${k},0.26)`); g.addColorStop(1, `rgba(${k},0)`);
+                        ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+                    }
+                    ctx.lineCap = 'round';
+                    for (let i = 0; i < 34; i++) {
+                        let x = rnd() * S, y = rnd() * S, a = 0.5 + (rnd() - 0.5) * 1.5;
+                        ctx.strokeStyle = `rgba(184,184,185,${0.10 + rnd() * 0.22})`;
+                        ctx.lineWidth = 0.7 + rnd() * 1.3;
+                        ctx.beginPath(); ctx.moveTo(x, y);
+                        for (let k = 0; k < 6 + rnd() * 10; k++) { a += (rnd() - 0.5) * 0.9; x += Math.cos(a) * 11; y += Math.sin(a) * 11; ctx.lineTo(x, y); }
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                    ctx.strokeStyle = '#a5a5a5';
                     ctx.lineWidth = 3;
                     ctx.strokeRect((t % 2) * S, (t >> 1) * S, S, S);
                 }
@@ -1330,8 +1365,12 @@ return { createAuditor, createOrbitCamera, createMotion };
             matWallExt     = new THREE.MeshStandardMaterial({ color: 0xf0f0ec, roughness: 0.82, metalness: 0.02 });
             matWallTrim    = new THREE.MeshStandardMaterial({ color: 0xecece8, roughness: 0.72, metalness: 0.02 });
             matPillar     = new THREE.MeshStandardMaterial({ color: 0xf3f3ef, roughness: 0.60, metalness: 0.04 });
-            matBlackFrame = new THREE.MeshStandardMaterial({ color: 0x25272b, roughness: 0.42, metalness: 0.38 });
-            matGlass      = new THREE.MeshStandardMaterial({ color: 0x0f172a, transparent: true, opacity: 0.50, roughness: 0.1, metalness: 0.2 });
+            matBlackFrame = new THREE.MeshStandardMaterial({ color: 0x1c1e21, roughness: 0.40, metalness: 0.25 });
+            // Kaca gelap: pekat dilihat dari luar, lebih jernih dari dalam
+            matGlass      = new THREE.MeshStandardMaterial({ color: 0x10151a, transparent: true, opacity: 0.34, roughness: 0.06, metalness: 0, depthWrite: false });
+            matGlassOut   = new THREE.MeshStandardMaterial({ color: 0x08090b, transparent: true, opacity: 0.88, roughness: 0.05, metalness: 0, depthWrite: false });
+            matSafety     = new THREE.MeshStandardMaterial({ color: 0x17181c, roughness: 0.45, metalness: 0.15 });
+            matTerrace    = new THREE.MeshStandardMaterial({ map: createTerraceTexture(), roughness: 0.12, metalness: 0 });
             matRoof       = new THREE.MeshStandardMaterial({ map: roofTex.map, bumpMap: roofTex.bump, bumpScale: 0.02, roughness: 0.78, metalness: 0.05 });
             matRoofWhite  = new THREE.MeshStandardMaterial({ color: 0xe8ebef, roughness: 0.85, metalness: 0 });
             matRoofRidge  = new THREE.MeshStandardMaterial({ color: 0xa3a2a4, roughness: 0.75, metalness: 0.05 });
@@ -1418,6 +1457,7 @@ return { createAuditor, createOrbitCamera, createMotion };
             // Marmar bermula dari tengah pintu utama dan bersambung ke semua bilik; bilik air dari bucunya sendiri
             if (finish === matMarble) setTileUV(mesh, FLOOR_TILE, { x: 1.067, y: 0, z: -5.182 });
             if (finish === matStepTile) setTileUV(mesh, 0.2, { x: -1.6265, y: 0, z: 0 });   // sambung dari anak tangga courtyard
+            if (finish === matTerrace) setTileUV(mesh, 0.6, { x: x1 < -5 ? -6.2485 : 1.067, y: 0, z: x1 < -5 ? -3.353 : -6.096 });  // bermula dari tengah tangga
             if (finish === matBathFloor) setTileUV(mesh, 0.2, { x: Math.min(x1, x2), y: 0, z: Math.min(z1, z2) });
             mesh.receiveShadow = true;
             scene.add(mesh);
@@ -1437,9 +1477,9 @@ return { createAuditor, createOrbitCamera, createMotion };
             addPlinthBox(2.2860, -6.096,  -0.1520, -5.182);  // Terrace 2 (8' x 3')
 
             // Barisan depan
-            addFloorSlab( -5.0295, -4.572,  -6.2485, -2.134, 0x5a5c60);  // Terrace 1
+            addFloorSlab( -5.0295, -4.572,  -6.2485, -2.134, matTerrace);  // Terrace 1
             addFloorSlab( -1.0665, -5.182,  -5.0295, -1.524, matMarble);  // Living (13' x 12')
-            addFloorSlab(2.2860, -6.096,  -0.1520, -5.182, 0x5a5c60);  // Terrace 2
+            addFloorSlab(2.2860, -6.096,  -0.1520, -5.182, matTerrace);  // Terrace 2
             addFloorSlab(3.2005, -5.182,  -1.0665, -1.524, matMarble);  // Dining (14' x 12')
             addFloorSlab(6.2485, -5.182, 3.2005, -1.524, matMarble);  // Kitchen (10' x 12')
 
@@ -1619,21 +1659,15 @@ return { createAuditor, createOrbitCamera, createMotion };
                     group.add(fL, fR, fT);
 
                     if (op.ornate) {
-                        // Daun pintu berengsel; pintu lebar dibahagi dua (tekstur kiri/kanan)
+                        // Daun pintu berengsel; pintu lebar dibahagi dua
                         const count = op.w > 1.4 ? 2 : 1;
                         const leafW = (op.w - 0.12) / count;
                         const pivots = [];
                         for (let i = 0; i < count; i++) {
-                            const doorTex = createOrnateDoorTexture();
-                            doorTex.repeat.x = 1 / count;
-                            doorTex.offset.x = i / count;
-                            const doorMat = new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.45, metalness: 0.25 });
-                            const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, doorH - 0.08, 0.05), doorMat);
                             const side = i === 0 ? 1 : -1;
                             const pivot = new THREE.Group();
                             pivot.position.set(i === 0 ? start + 0.06 : end - 0.06, doorH / 2, 0.02);
-                            leaf.position.x = side * leafW / 2;
-                            pivot.add(leaf);
+                            addSafetyLeaf(pivot, leafW - 0.004, doorH - 0.08, side, count === 2 && i === 0);
                             group.add(pivot);
                             pivots.push({ pivot, side });
                         }
@@ -1666,9 +1700,6 @@ return { createAuditor, createOrbitCamera, createMotion };
                         header.castShadow = header.receiveShadow = true;
                         group.add(header);
                     }
-                    const glass = new THREE.Mesh(new THREE.BoxGeometry(op.w - 0.08, winH - 0.08, 0.03), matGlass);
-                    glass.position.set(op.at, sillH + winH / 2, 0);
-                    group.add(glass);
 
                     // Bingkai putih tingkap di muka luar sahaja; dinding dalam kekal bersih
                     const px = x1 + dx * op.at / length, pz = z1 + dz * op.at / length, nx = -dz / length, nz = dx / length;
@@ -1682,33 +1713,7 @@ return { createAuditor, createOrbitCamera, createMotion };
                     const wR = wL.clone(); wR.position.set(end + 0.025, sillH + winH / 2, trimZ);
                     group.add(wB, wT, wL, wR);
 
-                    // Frame & 3-panel casement mullions
-                    const fB = new THREE.Mesh(new THREE.BoxGeometry(op.w, 0.06, WALL_T + 0.04), matBlackFrame);
-                    fB.position.set(op.at, sillH + 0.03, 0);
-                    const fT = fB.clone(); fT.position.set(op.at, sillH + winH - 0.03, 0);
-                    const fL = new THREE.Mesh(new THREE.BoxGeometry(0.06, winH, WALL_T + 0.04), matBlackFrame);
-                    fL.position.set(start + 0.03, sillH + winH / 2, 0);
-                    const fR = fL.clone(); fR.position.set(end - 0.03, sillH + winH / 2, 0);
-                    group.add(fB, fT, fL, fR);
-
-                    if (op.panels === 3) {
-                        const m1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, winH, WALL_T + 0.03), matBlackFrame);
-                        m1.position.set(start + op.w / 3, sillH + winH / 2, 0);
-                        const m2 = m1.clone();
-                        m2.position.set(start + (2 * op.w) / 3, sillH + winH / 2, 0);
-                        group.add(m1, m2);
-                    }
-                    if (op.panels === 2) {
-                        const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, winH, WALL_T + 0.03), matBlackFrame);
-                        m.position.set(op.at, sillH + winH / 2, 0);
-                        group.add(m);
-                    }
-                    if (op.ajar) {
-                        const sash = new THREE.Mesh(new THREE.BoxGeometry(op.w * 0.32, winH - 0.14, 0.04), matBlackFrame);
-                        sash.position.set(start + op.w * 0.2, sillH + winH / 2, -0.18);
-                        sash.rotation.y = 0.55;
-                        group.add(sash);
-                    }
+                    addWindowFrame(group, op, start, end, sillH, winH, Math.sign(trimZ));
                 } else if (op.type === 'opening') {
                     const openH = op.h || 2.45;
                     const headerH = height - openH;
@@ -1874,33 +1879,93 @@ return { createAuditor, createOrbitCamera, createMotion };
         /* ---------------------------------------------------------------------
            5. CLASSICAL FLUTED SQUARE COLUMNS, ARCHED PORTICOS, PILASTERS & SCONCES
            --------------------------------------------------------------------- */
-        function createOrnateDoorTexture() {
-            const c = document.createElement('canvas');
-            c.width = 256;
-            c.height = 384;
+        // Jeriji putih pintu keselamatan (gambar rumah): wajik dan bulatan, setiap petak ~210 mm
+        const latticeMats = {};
+        function latticeMaterial(cols, rows) {
+            const key = cols + 'x' + rows;
+            if (latticeMats[key]) return latticeMats[key];
+            const S = 128, c = document.createElement('canvas');
+            c.width = cols * S; c.height = rows * S;
             const ctx = c.getContext('2d');
-            ctx.fillStyle = '#0f172a';
-            ctx.fillRect(0, 0, 256, 384);
-            // Center divider for double door
-            ctx.fillStyle = '#1e293b';
-            ctx.fillRect(125, 0, 6, 384);
-            // White decorative lattice grill on both leaves
-            ctx.strokeStyle = '#e2e8f0';
-            ctx.lineWidth = 4;
-            [24, 148].forEach(ox => {
-                ctx.strokeRect(ox, 28, 84, 328);
-                for (let y = 52; y < 340; y += 36) {
-                    ctx.beginPath();
-                    ctx.moveTo(ox + 10, y);
-                    ctx.lineTo(ox + 42, y + 18);
-                    ctx.lineTo(ox + 74, y);
-                    ctx.lineTo(ox + 42, y - 18);
-                    ctx.closePath();
-                    ctx.stroke();
+            ctx.fillStyle = '#0d0e11';
+            ctx.fillRect(0, 0, c.width, c.height);
+            ctx.strokeStyle = ctx.fillStyle = '#e6e8e8';
+            const line = (...q) => { ctx.beginPath(); q.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); };
+            for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+                ctx.save(); ctx.translate((i + 0.5) * S, (j + 0.5) * S);
+                ctx.lineWidth = 9;
+                line([0, -62], [62, 0], [0, 62], [-62, 0], [0, -62], [62, 0]);
+                ctx.lineWidth = 8;
+                line([0, -36], [36, 0], [0, 36], [-36, 0], [0, -36], [36, 0]);
+                ctx.beginPath(); ctx.arc(0, 0, 12, 0, 7); ctx.stroke();
+                for (let k = 0; k < 4; k++) {
+                    ctx.rotate(Math.PI / 2);
+                    line([0, 36], [0, 62]);
+                    ctx.beginPath(); ctx.arc(64, 64, 24, Math.PI, Math.PI * 1.5); ctx.stroke();   // bulatan di pertemuan petak
+                    line([32, 32], [47, 47]);
                 }
-            });
+                ctx.restore();
+            }
+            ctx.lineWidth = 16; ctx.strokeRect(0, 0, c.width, c.height);
+            for (let i = 1; i < cols; i++) { ctx.lineWidth = 6; line([i * S, 0], [i * S, c.height]); }
             const tex = new THREE.CanvasTexture(c);
-            return tex;
+            tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            return latticeMats[key] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.05 });
+        }
+
+        // Tingkap (gambar rumah): bingkai hitam nipis dekat muka luar, panel atas tetap, daun boleh buka di bawah. out = arah luar
+        function addWindowFrame(group, op, x1, x2, sill, h, out) {
+            const D = 0.07, zc = out * (WALL_T / 2 - D / 2 + 0.005), y1 = sill, y2 = sill + h, F = 0.05;
+            const frame = [], outer = [], inner = [];
+            const bar = (a, b, c, d, depth = D) => frame.push(boxGeo(a, b, c, d, zc - depth / 2, zc + depth / 2));
+            const pane = (a, b, c, d, m) => [[outer, 1], [inner, -1]].forEach(([list, f]) => {
+                const g = new THREE.PlaneGeometry(b - a, d - c);
+                if (f * out < 0) g.rotateY(Math.PI);
+                g.translate((a + b) / 2, (c + d) / 2, m ? f * out * 0.002 : zc + f * out * 0.002);
+                list.push(m ? g.applyMatrix4(m) : g);
+            });
+            bar(x1, x2, y1, y1 + F); bar(x1, x2, y2 - F, y2); bar(x1, x1 + F, y1, y2); bar(x2 - F, x2, y1, y2);
+            const top = h > 1.2 && op.w > 1 ? y1 + h * 0.78 : y2 - F, n = op.panels || 1, step = (x2 - x1 - 2 * F) / n;
+            if (top < y2 - F) {
+                bar(x1, x2, top - 0.02, top + 0.02);
+                pane(x1 + F, x2 - F, top + 0.02, y2 - F);
+            }
+            for (let i = 0; i < n; i++) {
+                const a = x1 + F + i * step, b = a + step, c = y1 + F, d = top - (top < y2 - F ? 0.02 : 0), s = 0.038;
+                if (i) bar(a - 0.018, a + 0.018, y1, top);
+                if (!op.ajar && n === 1 && op.w < 0.7) { pane(a, b, c, d); continue; }
+                // Daun: engsel di sisi a, dibuka ke luar jika ajar
+                const m = new THREE.Matrix4().makeRotationY(op.ajar ? -out * 0.42 : 0).setPosition(a + 0.012, 0, zc + out * (op.ajar ? 0.03 : 0.012));
+                const w = step - 0.024, sash = (p, q, r, t) => frame.push(boxGeo(p, q, r, t, -0.018, 0.018).applyMatrix4(m));
+                sash(0, w, c, c + s); sash(0, w, d - s, d); sash(0, s, c, d); sash(w - s, w, c, d);
+                pane(s, w - s, c + s, d - s, m);
+            }
+            addMerged(frame, matBlackFrame, group);
+            addMerged(outer, matGlassOut, group, false);
+            addMerged(inner, matGlass, group, false);
+        }
+
+        // Daun pintu: engsel di x = 0, memanjang ke arah side; panel jeriji timbul dan pemegang di kedua-dua muka
+        function addSafetyLeaf(pivot, w, hgt, side, cover) {
+            const span = (a, b) => side > 0 ? [a, b] : [-b, -a];
+            const box = (a, b, y1, y2, z1, z2) => boxGeo(...span(a, b), y1, y2, z1, z2);
+            const cols = Math.max(1, Math.round(w * 0.50 / 0.21)), cell = 0.205, rows = Math.floor(hgt * 0.74 / cell);
+            const pw = cols * cell, ph = rows * cell, mid = w * 0.47, py = 0.03;
+            const body = [box(0, w, -hgt / 2, hgt / 2, -0.025, 0.025)];
+            if (cover) body.push(box(w - 0.02, w + 0.028, -hgt / 2, hgt / 2, 0.025, 0.033));   // penutup celah pintu berkembar
+            addMerged(body, matSafety, pivot);
+            const panel = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, 0.062), latticeMaterial(cols, rows));
+            panel.position.set(side * mid, py, 0);
+            panel.receiveShadow = true;
+            pivot.add(panel);
+            const hx = w - 0.075, hy = 1.0 - (hgt + 0.08) / 2, parts = [];
+            [1, -1].forEach(f => {
+                const z = (a, b) => f > 0 ? [a, b] : [-b, -a];
+                parts.push(box(hx - 0.024, hx + 0.024, hy - 0.13, hy + 0.13, ...z(0.025, 0.034)),
+                    box(hx - 0.010, hx + 0.010, hy + 0.030, hy + 0.050, ...z(0.034, 0.075)),
+                    box(hx - 0.125, hx + 0.010, hy + 0.030, hy + 0.050, ...z(0.062, 0.076)));
+            });
+            addMerged(parts, matSteel, pivot);
         }
 
         function createFlutedColumnTexture() {

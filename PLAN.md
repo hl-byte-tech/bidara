@@ -126,11 +126,11 @@ Bahagian ini akan dikemas kini selepas Fasa 1 siap dan disemak berbanding keadaa
 - [x] Mozek corak kelabu 200 mm pada semua tangga, termasuk anak tangga courtyard.
 - [x] Lantai courtyard guna mozek sama dengan tangga (bukan rumput).
 - [x] Chandelier Dining, diameter 600 mm, di sebelah Kitchen; kipas Dining dianjak ke arah Living.
-- [ ] Lantai teres.
+- [x] Lantai teres: marmar kelabu arang berkilat 600 × 600 mm (saiz anggaran daripada gambar portico, belum disahkan).
 - [x] Bumbung limas bersambung, genting, perabung, papan tepi, sofit dan kornis portico.
 - [x] Dinding dalam bersih; garis hiasan hanya pada dinding luar Living, sekitar teres dan Master (ikut gambar).
 - [x] Mozek dinding dapur, warna cerah.
-- [ ] Kaca, bingkai logam dan pintu keselamatan ikut gambar rumah.
+- [x] Kaca gelap, bingkai hitam nipis dengan panel atas tetap, daun tingkap terbuka, dan pintu keselamatan hitam berjeriji putih dengan pemegang (ikut gambar rumah).
 - **Siap bila**: warna dan saiz jubin sepadan dengan gambar rumah sebenar.
 
 ### Peringkat 3 — Perincian binaan
