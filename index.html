@@ -182,7 +182,7 @@
             </button>
             <button id="btnToggleDimensions" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium transition">
                 <span>Tunjuk / Sorok Ukuran</span>
-                <span id="dimsBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-mono">TUNJUK</span>
+                <span id="dimsBadge" class="px-2 py-0.5 rounded-md bg-slate-600/40 text-slate-300 text-[10px] font-mono">SOROK</span>
             </button>
             <button id="btnToggleWireframe" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium transition">
                 <span>Wireframe / Pelan Overlay</span>
@@ -555,7 +555,7 @@ return { createAuditor, createOrbitCamera, createMotion };
         let currentMode = 'orbit';
         let roofVisible = true;
         let labelsVisible = true;
-        let dimsVisible = true;
+        let dimsVisible = false;   // garisan ukuran disorok; dibuka dari menu
         let wireframeActive = false;
         const wallMeshes = [];
         const fpState = {
@@ -650,6 +650,7 @@ return { createAuditor, createOrbitCamera, createMotion };
             dimensionsGroup = new THREE.Group();
             overlayGroup = new THREE.Group();
             overlayGroup.visible = false;
+            dimensionsGroup.visible = dimsVisible;
             scene.add(roofGroup, labelsGroup, dimensionsGroup, overlayGroup);
 
             buildGroundAndApron();
@@ -3794,7 +3795,7 @@ float coverageThreshold(vec2 pixel){
         function goPlan(id) {
             if (id === PLAN) { closePicker(); return; }
             const state = { mode: currentMode, top: !!topView, view: walkView, x: player.x, z: player.z, facing: player.facing, yaw: walkView === 'third' ? orbitCam.yaw : fpState.yaw, pitch: fpState.pitch,
-                cam: camera.position.toArray(), target: orbitControls.target.toArray(), time: timeOfDay, off: ['btnToggleRoof', 'btnToggleFurniture', 'btnToggleLabels', 'btnToggleDimensions'].filter((b, i) => ![topView ? topView.roof : roofVisible, furnitureOn, labelsVisible, dimsVisible][i]) };
+                cam: camera.position.toArray(), target: orbitControls.target.toArray(), time: timeOfDay, flip: ['btnToggleRoof', 'btnToggleFurniture', 'btnToggleLabels', 'btnToggleDimensions'].filter((b, i) => ![topView ? topView.roof : roofVisible, furnitureOn, labelsVisible, !dimsVisible][i]) };
             try { sessionStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) { /* tanpa storan: mula dari pintu depan */ }
             const veil = document.getElementById('planVeil');
             veil.textContent = 'Menukar ke ' + PLANS[id].title + '…';
@@ -3805,7 +3806,7 @@ float coverageThreshold(vec2 pixel){
             let q = null;
             try { q = JSON.parse(sessionStorage.getItem(STATE_KEY)); sessionStorage.removeItem(STATE_KEY); } catch (e) { /* abaikan */ }
             if (!q) return false;
-            q.off.forEach(b => document.getElementById(b).click());
+            q.flip.forEach(b => document.getElementById(b).click());
             if (q.time !== timeOfDay) setTimeOfDay(q.time);
             player.x = q.x; player.z = q.z; player.facing = q.facing; player.groundY = surfaceAt(q.x, q.z);
             nudgeFree();
