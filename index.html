@@ -1321,7 +1321,8 @@ return { createAuditor, createOrbitCamera, createMotion };
                 on.value = 0;
                 mesh.updateMatrixWorld();
                 const at = new THREE.Vector3().setFromMatrixPosition(mesh.matrixWorld), n = new THREE.Vector3(0, 0, 1).transformDirection(mesh.matrixWorld);
-                if (!walking || player.x < at.x - 0.2 || player.x > at.x + 1.6 || Math.abs(player.z - 3.8) > 1.7) return;
+                const off = (player.x - at.x) * n.x;
+                if (!walking || off < -0.2 || off > 1.6 || Math.abs(player.z - 3.8) > 1.7) return;
                 const side = camera.position.clone().sub(at).dot(n);
                 if (side < 0.02) return;
                 camera.updateMatrixWorld();
@@ -1397,7 +1398,7 @@ return { createAuditor, createOrbitCamera, createMotion };
                     boxGeo(-0.19, 0.19, 0.38, 0.78, 0.01, 0.18), boxGeo(-0.20, 0.20, 0.78, 0.81, 0.005, 0.19),
                     boxGeo(-0.11, 0.11, 0, 0.38, 0.05, 0.36), oval(0.17, 0.115, 0.38, 0.19, 0.40, 1.35), oval(0.19, 0.17, 0.05, 0.395, 0.42, 1.36), oval(0.185, 0.19, 0.025, 0.433, 0.42, 1.34)]);
                 put(steel, m, [tubeGeo(0.022, 0.022, 0.012, 0, 0.815, 0.10)]);
-                put(black, m, [boxGeo(0.30, 0.34, 0.60, 0.72, 0, 0.05), boxGeo(0.305, 0.335, 0.34, 0.60, 0.02, 0.035)]);  // paip semburan
+                put(black, m, [boxGeo(-0.34, -0.30, 0.60, 0.72, 0, 0.05), boxGeo(-0.335, -0.305, 0.34, 0.60, 0.02, 0.035)]);  // paip semburan, sebelah kanan orang duduk
                 const a = [[-0.2, 0], [0.2, 0.68]].map(([u, v]) => new THREE.Vector3(u, 0, v).applyMatrix4(m));
                 colliders.push({ x1: Math.min(a[0].x, a[1].x), x2: Math.max(a[0].x, a[1].x), z1: Math.min(a[0].z, a[1].z), z2: Math.max(a[0].z, a[1].z) });
             };
@@ -1428,12 +1429,13 @@ return { createAuditor, createOrbitCamera, createMotion };
                 const a = new THREE.Vector3(-W, 0, 0).applyMatrix4(m), b = new THREE.Vector3(W, 0, D).applyMatrix4(m);
                 colliders.push({ x1: Math.min(a.x, b.x), x2: Math.max(a.x, b.x), z1: Math.min(a.z, b.z), z2: Math.max(a.z, b.z) });
             };
-            // Kedua-dua bilik air bersusunan sama: tandas dekat pintu, heater, shower di hujung; singki & cermin di dinding bertentangan.
-            // Bath 2 hanya 1.07 m lebar bersih, jadi tandasnya jenis pendek (570 mm)
-            [[-1.0665, -2.5905, 0.68], [3.2005, 1.9815, 0.57]].forEach(([e, w, reach]) => {
-                const E = e - WALL_T / 2, Wx = w + WALL_T / 2;
-                toilet(E, 3.16, [-1, 0], reach); heater(E, 3.90, [-1, 0]); shower(E, 4.45, [-1, 0]); sink(Wx, 4.08, [1, 0]);
-                black.push(boxGeo(Wx + 0.08, Wx + 0.20, PLINTH_H + 0.01, PLINTH_H + 0.014, 4.60, 4.72));  // lubang lantai
+            // Tandas di dinding belakang bawah tingkap, menghadap pintu dan sebaris dengannya. Dinding timur, dari pintu: singki & cermin
+            // (kawasan kering), kemudian shower & heater. Daun pintu lipat berkumpul di dinding barat.
+            // Bath 1 (1.37 m lebar): shower di bucu belakang, di sebelah tandas. Bath 2 (1.07 m): shower di antara singki dan tandas
+            [{ east: -1.0665, door: -2.0405, sink: 3.27, shower: 4.36, heater: 3.96 }, { east: 3.2005, door: 2.4815, sink: 3.27, shower: 3.86, heater: 4.20 }].forEach(q => {
+                const E = q.east - WALL_T / 2;
+                toilet(q.door, 4.802, [0, -1]); sink(E, q.sink, [-1, 0]); shower(E, q.shower, [-1, 0]); heater(E, q.heater, [-1, 0]);
+                black.push(boxGeo(E - 0.20, E - 0.08, PLINTH_H + 0.01, PLINTH_H + 0.014, 4.60, 4.72));  // lubang lantai
             });
             addMerged(white, matCeramic); addMerged(steel, matSteel); addMerged(black, matBlack);
         }
@@ -2109,8 +2111,8 @@ return { createAuditor, createOrbitCamera, createMotion };
                 seat(4.90, 2.09, Math.PI);
             }
             // ---- 16 Bilik air: kabinet gantung di bawah singki, 440 x 330 ----
-            [-2.5155, 2.0565].forEach(x => {
-                const m = wallMatrix(x, 4.08, [1, 0]);
+            [-1.1415, 3.1255].forEach(x => {
+                const m = wallMatrix(x, 3.27, [-1, 0]);
                 put('oak', OAK, m, [boxGeo(-0.22, -0.204, 0.26, 0.728, 0, 0.312), boxGeo(0.204, 0.22, 0.26, 0.728, 0, 0.312), boxGeo(-0.22, 0.22, 0.26, 0.276, 0, 0.312)]);
                 backing(m, -0.22, 0.22, 0.26, 0.728, 0.316);
                 front(m, -0.22, 0, 0.26, 0.728, 0.316, 'r', 0.60); front(m, 0, 0.22, 0.26, 0.728, 0.316, 'l', 0.60);
@@ -2365,10 +2367,10 @@ return { createAuditor, createOrbitCamera, createMotion };
                     rug(-4.94, 2.62, 2.30, 0.50, 0xaab5ad);
                 }
                 // Bilik air: rak tuala atas tandas dan rak sudut mandi; tiada apa di lantai
-                [[-1.1415, -2.5155], [3.1255, 2.0565]].forEach(([e, w]) => {
-                    const m = wallMatrix(e, 3.16, [-1, 0]); shelf(m, 0.50, 1.25, 0.18); shelf(m, 0.50, 1.60, 0.18);
-                    [0, 1, 2].forEach(i => put('fabric', [0xf4f1ea, SAGE, SAND][i], m, [softBox(-0.20, 0.10, 1.276 + i * 0.05, 1.324 + i * 0.05, 0.02, 0.17, 0.02, 2)])); plant(m, 0.17, 1.275, 0.09, 0.6);
-                    box(m, -0.21, 0.02, 1.626, 0.14, 0.02, 0.17, SAND);
+                [[-2.0405, -2.5155], [2.4815, 2.0565]].forEach(([d, w]) => {
+                    const m = wallMatrix(d, 4.802, [0, -1]); shelf(m, 0.50, 0.98, 0.18); shelf(m, 0.50, 1.28, 0.18);      // atas tangki, bawah tingkap
+                    [0, 1, 2].forEach(i => put('fabric', [0xf4f1ea, SAGE, SAND][i], m, [softBox(-0.20, 0.10, 1.306 + i * 0.05, 1.354 + i * 0.05, 0.02, 0.17, 0.02, 2)])); plant(m, 0.17, 1.305, 0.09, 0.6);
+                    box(m, -0.21, 0.02, 1.006, 0.14, 0.02, 0.17, SAND);
                     const h = wallMatrix(w, 3.42, [1, 0]); put('oak', OAK, h, [boxGeo(-0.22, 0.22, 1.60, 1.67, 0, 0.018)]); put('satin', BLACK, h, [-0.15, 0, 0.15].map(x => boxGeo(x - 0.007, x + 0.007, 1.58, 1.63, 0.018, 0.055)));
                     put('fabric', 0xe9e4d9, h, [softBox(-0.21, -0.03, 1.02, 1.62, 0.025, 0.055, 0.012, 1)]);
                 });
