@@ -78,6 +78,10 @@
             -webkit-user-select: none;
             touch-action: none;
         }
+        #planBar button[aria-pressed="true"] { background: #ffffff; color: #0f172a; }
+        #planPicker { touch-action: pan-y; overscroll-behavior: contain; }
+        #planPicker svg { display: block; width: 100%; }
+        #planVeil { transition: opacity 0.25s ease; }
         .dpad-btn:active {
             background: rgba(37, 99, 235, 0.9);
             border-color: #93c5fd;
@@ -111,21 +115,43 @@
         </button>
     </header>
 
+    <!-- Tukar pelan: kekal di tempat yang sama supaya beza terus nampak -->
+    <div id="planBar" class="fixed top-[72px] sm:top-20 left-3 z-20 flex flex-wrap gap-2 max-w-[calc(100vw-24px)]">
+        <div class="hud-panel rounded-xl p-1 flex shadow-lg" role="group" aria-label="Banding pelan">
+            <button data-plan="1" class="min-h-[44px] px-3 rounded-lg text-sm font-semibold">Asal</button>
+            <button data-plan="2" class="min-h-[44px] px-3 rounded-lg text-sm font-semibold">Pelan 2</button>
+            <button data-plan="3" class="min-h-[44px] px-3 rounded-lg text-sm font-semibold">Pelan 3</button>
+        </div>
+        <button id="btnTopView" class="hud-panel min-h-[44px] rounded-xl px-3 text-sm font-semibold shadow-lg">Dari atas</button>
+    </div>
+    <div id="topHint" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-10 hidden hud-panel rounded-xl px-4 py-3 text-sm font-medium text-center shadow-lg">Tekan mana-mana bilik untuk masuk</div>
+
+    <!-- Kad pilihan pelan -->
+    <div id="planPicker" class="fixed inset-0 z-40 hidden overflow-y-auto bg-slate-900/95" role="dialog" aria-modal="true" aria-labelledby="planPickerTitle">
+        <div class="max-w-5xl mx-auto px-4 py-6">
+            <h2 id="planPickerTitle" class="text-2xl font-bold text-white">Pilih susun atur rumah</h2>
+            <p class="mt-1 text-base text-slate-300">Luaran rumah sama. Dinding hijau ialah yang berubah daripada Pelan Asal.</p>
+            <div id="planCards" class="mt-5 grid gap-4 md:grid-cols-3"></div>
+        </div>
+    </div>
+    <div id="planVeil" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900 text-lg font-semibold text-white">Menyediakan rumah…</div>
+
     <!-- Right Control Sidebar -->
     <aside id="sidebar" class="fixed top-16 sm:top-20 right-3 bottom-3 w-[272px] sm:w-[292px] z-20 hud-panel rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-transform duration-300">
         <!-- Mode Kamera -->
         <div class="p-3.5 border-b border-slate-700/60">
+            <button id="btnPickPlan" class="mb-3 w-full min-h-[44px] rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white transition">Pilih pelan rumah</button>
             <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Mod Kamera</div>
             <div class="grid grid-cols-2 gap-2">
                 <button id="btnOrbitMode" class="mode-btn active rounded-xl border border-slate-600/80 py-2 px-2.5 text-xs font-medium transition flex items-center justify-center gap-1.5">
-                    Orbit / 3D
+                    Lihat luar
                 </button>
                 <button id="btnWalkMode" class="mode-btn rounded-xl border border-slate-600/80 py-2 px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-800/70 transition flex items-center justify-center gap-1.5">
-                    Walkthrough
+                    Masuk rumah
                 </button>
             </div>
             <button id="btnToggleView" class="mt-2 w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium transition">
-                <span>Pandangan Walkthrough (V)</span>
+                <span>Pandangan berjalan (V)</span>
                 <span id="viewBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-mono">AUDITOR</span>
             </button>
         </div>
@@ -169,7 +195,7 @@
 
         <!-- Quick Teleport -->
         <div class="p-3.5 flex-1 overflow-y-auto hud-scroll">
-            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Teleport Pantas</div>
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Pergi ke bilik</div>
             <div id="zoneList" class="grid grid-cols-1 gap-1.5"></div>
         </div>
 
@@ -556,6 +582,15 @@ return { createAuditor, createOrbitCamera, createMotion };
 
         // Paksi: berdiri di luar pintu utama menghadap ke dalam (+Z), kiri = +X dan kanan = -X.
         // Rumah sebenar ialah cermin pelan: Living di kanan (-X), Kitchen di kiri (+X). Ukuran & bukaan ikut pelan.
+        // ---- Pelan dalaman. 1 = Pelan Asal. Luaran rumah, teres dan pintu utama sama untuk semua ----
+        const PLAN_PARAM = Number(new URLSearchParams(location.search).get('pelan'));
+        const PLAN = [1, 2, 3].includes(PLAN_PARAM) ? PLAN_PARAM : 1;
+        const PLANS = {
+            1: { name: 'Asal', title: 'Pelan Asal', sum: 'Susun atur sekarang', list: ['Family Area terbuka ke Dining', 'Bedroom 4 bersaiz penuh, 10\' × 10\''] },
+            2: { name: 'Pelan 2', title: 'Pelan 2', sum: 'Stor bertingkap dari dapur', list: ['Stor 4\' × 5\' dari dapur, ada tingkap', 'Dinding TV, laluan setentang Bath 2', 'Bedroom 4 hilang satu sudut'] },
+            3: { name: 'Pelan 3', title: 'Pelan 3', sum: 'Stor dan dobi, perabot gaya IKEA', list: ['Stor dan dobi 10\' × 3\' dari dapur', 'Dinding TV, laluan setentang Bath 2', 'Bedroom 4 jadi 10\' × 7\', perabot serba guna'] }
+        };
+
         const COURT_DROP = 0.30; // lantai courtyard lebih rendah (anggaran, belum diukur)
 
         // Quick Teleport Zones (pelan 12497 x 12192 mm)
@@ -606,6 +641,7 @@ return { createAuditor, createOrbitCamera, createMotion };
             orbitControls.target.set(0.0, 2.0, 0.0);
             orbitControls.update();
 
+            applyPlan();
             setupLights();
             setupMaterials();
 
@@ -645,9 +681,13 @@ return { createAuditor, createOrbitCamera, createMotion };
 
             buildZoneButtons();
             bindEvents();
+            setupPlans();
             teleportToZone(ZONES.find(z => z.id === 'entrance')); // masuk terus ke walkthrough bersama auditor
+            if (!restoreState() && !PLAN_PARAM) openPicker();
 
             animate();
+            const veil = document.getElementById('planVeil');
+            requestAnimationFrame(() => requestAnimationFrame(() => { veil.style.opacity = 0; veil.style.pointerEvents = 'none'; }));
         }
 
         // Mozek: semua dilukis pada kanvas; satu kanvas = 2 x 2 keping, kecuali dinding bilik air (satu keping)
@@ -995,6 +1035,38 @@ return { createAuditor, createOrbitCamera, createMotion };
             { r: [-0.1520, -6.096,  2.2860, -5.182], wall: [0, 0, 0, 1], lamp: 0, ambient: 0.80 }      // Terrace 2
         ];
 
+        // Stor diletak sebelum Bedroom 4: titik dalam stor dikira sebagai stor. mid = tengah lampu jika ruang bukan segi empat
+        function applyPlan() {
+            if (PLAN === 1) return;
+            const bed4 = SPACES[4], area = i => SPACES[i].wall, zone = ZONES.find(z => z.id === 'bed4');
+            area(1)[3] = 1; area(3)[1] = 1;                                                        // dinding Dining / Family Area
+            const at = PLAN === 2 ? [5.0292, -1.524, 6.2485, 0] : [3.2005, -1.524, 6.2485, -0.6096];
+            if (PLAN === 2) { bed4.mid = [4.10, 0.55]; bed4.at = [0.5, 0.35]; }
+            else { bed4.r = [3.2005, -0.6096, 6.2485, 1.524]; }
+            SPACES.splice(4, 0, { r: at, wall: [1, 1, 1, 1], lamp: 0.9, ambient: 0.60, at: [PLAN === 2 ? 0 : 0.8, 0] });
+
+            Object.assign(zone, PLAN === 2
+                ? { dims: "3.048 × 3.048 m (10'-0\" × 10'-0\") tolak stor", pos: [3.95, 0, -0.10], yaw: -Math.PI * 0.68 }
+                : { dims: "3.048 × 2.134 m (10'-0\" × 7'-0\")", pos: [4.55, 0, 0.22], yaw: -Math.PI * 0.60 });
+            ZONES.push(PLAN === 2
+                ? { id: 'stor', label: 'Stor', dims: "1.219 × 1.524 m (4'-0\" × 5'-0\")", mode: 'walk', pos: [5.80, 0, -0.72], yaw: Math.PI * 0.75, pitch: -0.05 }
+                : { id: 'stor', label: 'Stor & Dobi', dims: "3.048 × 0.914 m (10'-0\" × 3'-0\")", mode: 'walk', pos: [4.30, 0, -1.15], yaw: -Math.PI / 2, pitch: -0.05 });
+
+            if (PLAN === 3) {                                                                      // berdiri di ruang kosong, menghadap dinding TV
+                Object.assign(ZONES.find(z => z.id === 'living'), { pos: [-1.30, 0, -3.68], yaw: Math.PI * 0.85 });
+                Object.assign(ZONES.find(z => z.id === 'family'), { pos: [2.20, 0, 0.70], yaw: Math.PI * 0.20 });
+            }
+            // Suis Bedroom 4 ke sebelah pintu baru, dan suis stor
+            SWITCHES.find(q => q.x === 3.2755 && q.z === -0.30).z = 0.36;
+            SWITCHES.push(PLAN === 2 ? { x: 6.1735, z: -0.22, n: [-1, 0], keys: 'l' } : { x: 4.22, z: -1.449, n: [0, 1], keys: 'l' });
+            SOCKETS.push([0.10, -1.449, [0, 1], 0.60], [1.12, -1.449, [0, 1], 0.60]);
+            if (PLAN === 3) SOCKETS.push([5.30, -0.5346, [0, 1], 0.95]);
+            // Aircond Bedroom 4 kekal "back to back" di dinding luar; langsir di bawahnya jika sebaris dengan tingkap
+            const ac = AIRCONDS.find(a => a.x === 6.1735), cur = CURTAINS[CURTAINS.length - 1];
+            ac.z = PLAN === 2 ? 0.762 : 1.06;
+            Object.assign(cur, PLAN === 2 ? { a: 0.12, b: 1.41, drop: 2.32 } : { a: -0.50, b: 0.66, stack: 'a' });
+        }
+
         // ---- Pembantu geometri: gabung banyak bentuk menjadi satu mesh ----
         function mergeGeometries(list) {
             const pos = [], nor = [], uv = [];
@@ -1022,7 +1094,7 @@ return { createAuditor, createOrbitCamera, createMotion };
         const ceilingGroup = new THREE.Group();   // siling plaster, lampu & kipas; disorok bila kamera melihat dari atas
         const fans = [];
 
-        const spaceCentre = s => [(s.r[0] + s.r[2]) / 2, (s.r[1] + s.r[3]) / 2];
+        const spaceCentre = s => s.mid || [(s.r[0] + s.r[2]) / 2, (s.r[1] + s.r[3]) / 2];
 
         function buildCeilings() {
             scene.add(ceilingGroup);
@@ -1386,6 +1458,7 @@ return { createAuditor, createOrbitCamera, createMotion };
                     list.push(flat ? boxGeo(p, q, F, F + H, u, v) : boxGeo(u, v, F, F + H, p, q));
                 });
             });
+            if (PLAN === 2) list.push(boxGeo(4.9422, 4.9542, F, F + H, -1.449, 0.087), boxGeo(4.9422, 6.1735, F, F + H, 0.075, 0.087));
             addMerged(list, new THREE.MeshStandardMaterial({ color: 0xf6f6f3, roughness: 0.45, metalness: 0 }), scene, false).receiveShadow = true;
         }
 
@@ -1483,6 +1556,7 @@ return { createAuditor, createOrbitCamera, createMotion };
                 const s = c.n[1] === 1 || c.n[0] === -1 ? 1 : -1, m = wallMatrix(c.x, c.z, c.n);      // x tempatan = s * arah dunia
                 c.lo = Math.min(s * c.a, s * c.b); c.hi = Math.max(s * c.a, s * c.b);
                 c.top = CEIL_Y - 0.012 - (c.low ? PLASTER_DROP : 0) - (PLINTH_H + 0.01);
+                if (c.drop) c.top = c.drop;
                 c.panels = [...c.stack].map(e => (e === 'a' ? -1 : 1) * s);
                 c.shut = c.want = 0; c.rows = 4;
                 const full = (c.hi - c.lo) / c.panels.length;
@@ -1972,10 +2046,10 @@ return { createAuditor, createOrbitCamera, createMotion };
             }
             // ---- 5 Kitchen: peti sejuk, menara oven, pantri; 3 x 600 mm, 2200 mm tinggi ----
             {
-                const m = wallMatrix(5.15, -1.599, [0, -1]), H = 2.20, D = 0.60, Z = D - T;
-                put('oak', OAK, m, [boxGeo(-0.90, 0.90, 0.08, H, 0, Z - 0.004)]); backing(m, -0.90, 0.90, 0.08, H, Z);
-                put('matte', 0x3a3b3d, m, [boxGeo(-0.90, 0.90, 0, 0.08, 0, Z - 0.05)]);
-                front(m, -0.90, -0.30, 0.08, 1.30, Z, 'r', 1.05); front(m, -0.90, -0.30, 1.30, H, Z, 'r', 1.50);          // pantri
+                const m = wallMatrix(5.15, -1.599, [0, -1]), H = 2.20, D = 0.60, Z = D - T, L = PLAN === 2 ? -0.30 : -0.90;   // Pelan 2: pantri diganti pintu stor
+                put('oak', OAK, m, [boxGeo(L, 0.90, 0.08, H, 0, Z - 0.004)]); backing(m, L, 0.90, 0.08, H, Z);
+                put('matte', 0x3a3b3d, m, [boxGeo(L, 0.90, 0, 0.08, 0, Z - 0.05)]);
+                if (PLAN !== 2) front(m, -0.90, -0.30, 0.08, 1.30, Z, 'r', 1.05); if (PLAN !== 2) front(m, -0.90, -0.30, 1.30, H, Z, 'r', 1.50);          // pantri
                 front(m, -0.30, 0.30, 0.08, 0.40, Z, 't'); front(m, -0.30, 0.30, 0.40, 0.74, Z, 't'); front(m, -0.30, 0.30, 1.74, H, Z, 'r', 1.88);
                 [[0.75, 1.34], [1.35, 1.73]].forEach(([a, b]) => {                                                          // oven, ketuhar gelombang mikro
                     put('satin', 0x0e0f11, m, [boxGeo(-0.297, 0.297, a, b, Z, Z + 0.02)]);
@@ -1986,10 +2060,10 @@ return { createAuditor, createOrbitCamera, createMotion };
                 put('metal', 0x8d9093, m, [boxGeo(0.335, 0.350, 0.30, 0.66, Z + 0.055, Z + 0.070), boxGeo(0.335, 0.350, 0.76, 1.25, Z + 0.055, Z + 0.070),
                     ...[0.32, 0.63, 0.78, 1.22].map(y => boxGeo(0.337, 0.348, y, y + 0.012, Z + 0.03, Z + 0.056))]);
                 front(m, 0.30, 0.90, 1.86, H, Z, 'l', 1.97);
-                block(m, -0.90, 0.90, 0, D);
+                block(m, L, 0.90, 0, D);
             }
             // ---- 6 Family: kabinet rendah 1600 x 400 ----
-            { const m = lowUnit(3.1255, 0.75, [-1, 0], 1.60, 0.74, 0.40, 4, true); vase(m, -0.58, 0.74, 0.20, 0xcfc8ba, 1.3); books(m, 0.38, 0.62, 0.74, 0.12, 0.25); }
+            if (PLAN === 1) { const m = lowUnit(3.1255, 0.75, [-1, 0], 1.60, 0.74, 0.40, 4, true); vase(m, -0.58, 0.74, 0.20, 0xcfc8ba, 1.3); books(m, 0.38, 0.62, 0.74, 0.12, 0.25); }
             // ---- 7 Family: rak buku 1200 x 280 x 2020 (800 + 400) ----
             {
                 const m = wallMatrix(-0.02, 2.668, [0, -1]), H = 2.02, D = 0.28, t = 0.018, xs = [-0.60, 0.20, 0.60], ys = [0.07, 0.43, 0.76, 1.08, 1.40, 1.71];
@@ -2011,8 +2085,9 @@ return { createAuditor, createOrbitCamera, createMotion };
             wardrobe(-0.2415, 2.818, [0, 1], 1.50, 3);
             chest(1.9065, 4.35, [-1, 0], 0.80, 0.78, 0.40, 1, 3);
             slider(3.2755, 3.80, [1, 0], 1.50);
-            wardrobe(3.2755, 0.699, [1, 0], 1.50, 3);
-            chest(4.60, -1.449, [0, 1], 0.70, 0.72, 0.40, 1, 3);
+            if (PLAN === 3) wardrobe(3.79, -0.5346, [0, 1], 1.00, 2);
+            else if (PLAN === 2) { wardrobe(4.04, -1.449, [0, 1], 1.50, 3); chest(4.9422, -0.42, [-1, 0], 0.70, 0.72, 0.40, 1, 3); }
+            else { wardrobe(3.2755, 0.699, [1, 0], 1.50, 3); chest(4.60, -1.449, [0, 1], 0.70, 0.72, 0.40, 1, 3); }
 
             const chair = m => {                                         // 420 x 480, tempat duduk 450 mm; menghadap +z
                 put('oak', OAK, m, [boxGeo(-0.20, -0.168, 0, 0.43, 0.19, 0.222), boxGeo(0.168, 0.20, 0, 0.43, 0.19, 0.222), boxGeo(-0.20, -0.168, 0, 0.82, -0.222, -0.19), boxGeo(0.168, 0.20, 0, 0.82, -0.222, -0.19),
@@ -2041,20 +2116,21 @@ return { createAuditor, createOrbitCamera, createMotion };
                 front(m, -0.22, 0, 0.26, 0.728, 0.316, 'r', 0.60); front(m, 0, 0.22, 0.26, 0.728, 0.316, 'l', 0.60);
             });
 
-            // ---- Sofa tiga tempat duduk 2280 x 950 x 830 ----
-            {
-                const m = wallMatrix(-2.61, -4.967, [0, 1]), C = 0xa9a49b;
-                put('fabric', C, m, [softBox(-0.93, 0.93, 0.09, 0.31, 0.04, 0.92, 0.03), softBox(-0.95, 0.95, 0.12, 0.74, 0.02, 0.26, 0.06),
-                    softBox(-1.14, -0.91, 0.07, 0.60, 0.02, 0.95, 0.05), softBox(0.91, 1.14, 0.07, 0.60, 0.02, 0.95, 0.05)]);
-                for (let i = 0; i < 3; i++) {
-                    const a = -0.91 + i * 0.6067, b = a + 0.6067;
+            // ---- Sofa: 606 mm setiap tempat duduk + dua lengan; 3 tempat duduk = 2280 x 950 x 830 ----
+            const sofa = (x, z, n, seats, C, pillows) => {
+                const m = wallMatrix(x, z, n), W = seats * 0.30333, E = W + 0.23;
+                put('fabric', C, m, [softBox(-W - 0.02, W + 0.02, 0.09, 0.31, 0.04, 0.92, 0.03), softBox(-W - 0.04, W + 0.04, 0.12, 0.74, 0.02, 0.26, 0.06),
+                    softBox(-E, -W, 0.07, 0.60, 0.02, 0.95, 0.05), softBox(W, E, 0.07, 0.60, 0.02, 0.95, 0.05)]);
+                for (let i = 0; i < seats; i++) {
+                    const a = -W + i * 0.6067, b = a + 0.6067;
                     put('fabric', C, m, [softBox(a + 0.003, b - 0.003, 0.30, 0.46, 0.22, 0.94, 0.05, 3),
                         softBox(a + 0.006, b - 0.006, -0.21, 0.21, -0.085, 0.085, 0.07, 3).rotateX(-0.20).translate(0, 0.635, 0.29)]);
                 }
-                [[-0.70, 0x55665c, 0.18], [0.68, 0xc9a277, -0.16]].forEach(([x, c, r]) => put('fabric', c, m, pillowGeo(0.46, 0.46, 0.17).map(g => g.rotateX(Math.PI / 2 - 0.34).rotateY(r).translate(x, 0.675, 0.47))));
-                put('satin', BLACK, m, [-1.06, 1.03].flatMap(x => [0.08, 0.86].map(z => boxGeo(x, x + 0.03, 0, 0.08, z, z + 0.03))));
-                block(m, -1.14, 1.14, 0, 0.95);
-            }
+                pillows.forEach(([x, c, r]) => put('fabric', c, m, pillowGeo(0.46, 0.46, 0.17).map(g => g.rotateX(Math.PI / 2 - 0.34).rotateY(r).translate(x, 0.675, 0.47))));
+                put('satin', BLACK, m, [-E + 0.08, E - 0.11].flatMap(x => [0.08, 0.86].map(z => boxGeo(x, x + 0.03, 0, 0.08, z, z + 0.03))));
+                block(m, -E, E, 0, 0.95);
+            };
+            sofa(-2.61, -4.967, [0, 1], 3, 0xa9a49b, [[-0.70, 0x55665c, 0.18], [0.68, 0xc9a277, -0.16]]);
             // ---- Meja makan 1400 x 800, empat kerusi; di bawah chandelier ----
             {
                 const m = new THREE.Matrix4().setPosition(2.15, PLINTH_H + 0.01, -3.353);
@@ -2082,7 +2158,237 @@ return { createAuditor, createOrbitCamera, createMotion };
             bed(-4.935, 4.802, [0, -1], 1.83, 0.95, 0x8a9a92, 2);     // Master: King
             bed(-0.9915, 4.93, [1, 0], 1.52, 0.95, 0xc4b19a, 2);      // Bedroom 2: Queen, tingkap di sisi katil
             bed(5.24, 4.802, [0, -1], 1.52, 0.95, 0x8d9db0, 2);       // Bedroom 3: Queen
-            bed(5.445, 1.449, [0, -1], 1.07, 0.95, 0xc9b98f, 1);      // Bedroom 4: Super Single
+            if (PLAN === 1) bed(5.445, 1.449, [0, -1], 1.07, 0.95, 0xc9b98f, 1);      // Bedroom 4: Super Single
+            if (PLAN === 2) bed(6.1735, 0.855, [-1, 0], 1.07, 0.95, 0xc9b98f, 1);     // dipusing: kepala di bawah tingkap
+            if (PLAN > 1) {                                                           // Dinding TV Family Area
+                const m = lowUnit(0.61, -1.449, [0, 1], 1.80, 0.48, 0.42, 3, false);
+                put('satin', 0x0b0c0e, m, [boxGeo(-0.615, 0.615, 0.72, 1.43, 0.045, 0.075)]);
+                put('satin', 0x15171b, m, [boxGeo(-0.605, 0.605, 0.735, 1.42, 0.075, 0.0765)]);
+                put('matte', BLACK, m, [boxGeo(-0.20, 0.20, 0.95, 1.25, 0, 0.045), boxGeo(-0.45, 0.45, 0.48, 0.54, 0.22, 0.31)]);
+                sofa(0.61, 1.45, [0, -1], 2, PLAN === 3 ? 0x6f8791 : 0xa9a49b, [[-0.36, 0xd9b36c, 0.18]]);
+            }
+
+
+
+            /* ---- PELAN 2 & 3: pembantu perabot kecil (gaya IKEA) ---- */
+            const LEAF = 0x5f8a4c, SAGE = 0x8fa08a, MUSTARD = 0xd9b36c, SAND = 0xcdbfa8, NAVY = 0x3f5566;
+            const shelf = (m, w, y, d) => {                              // rak dinding dengan pendakap
+                put('oak', OAK, m, [boxGeo(-w / 2, w / 2, y, y + 0.025, 0, d)]);
+                put('satin', BLACK, m, [-1, 1].flatMap(k => [boxGeo(k * (w / 2 - 0.08) - 0.008, k * (w / 2 - 0.08) + 0.008, y - 0.012, y, 0, d - 0.03), boxGeo(k * (w / 2 - 0.08) - 0.008, k * (w / 2 - 0.08) + 0.008, y - 0.12, y, 0, 0.012)]));
+            };
+            const box = (m, x1, x2, y, h, z1, z2, hex = SAND) => put('fabric', hex, m, [softBox(x1, x2, y, y + h, z1, z2, 0.015, 1)]);
+            const rug = (x, z, w, d, hex) => put('fabric', hex, new THREE.Matrix4().setPosition(x, PLINTH_H + 0.01, z), [softBox(-w / 2, w / 2, 0, 0.012, -d / 2, d / 2, 0.006, 1)]);
+            const plant = (m, x, y, z, k = 1) => {
+                put('satin', 0xe6e1d6, m, [new THREE.CylinderGeometry(0.075 * k, 0.055 * k, 0.13 * k, 18).translate(x, y + 0.065 * k, z)]);
+                put('matte', LEAF, m, Array.from({ length: 11 }, (_, i) => new THREE.SphereGeometry(0.05 * k, 7, 5).scale(0.55, 2.3, 0.22).translate(0, 0.10 * k, 0).rotateX(0.25 + 0.55 * (i % 3) / 2).rotateY(i * 2.4).translate(x, y + 0.13 * k, z)));
+            };
+            const lamp = (x, z) => {                                     // lampu lantai
+                const m = wallMatrix(x, z, [0, 1]);
+                put('satin', BLACK, m, [tubeGeo(0.12, 0.12, 0.02, 0, 0.01, 0, 24), tubeGeo(0.010, 0.010, 1.40, 0, 0.71, 0, 8)]);
+                put('fabric', 0xf3ead8, m, [new THREE.CylinderGeometry(0.13, 0.19, 0.24, 24, 1, true).translate(0, 1.48, 0), new THREE.CylinderGeometry(0.13, 0.13, 0.004, 24).translate(0, 1.60, 0)]);
+                block(m, -0.12, 0.12, -0.12, 0.12);
+            };
+            const pouf = (x, z, hex) => {                                // pouf berstorage, juga tempat duduk
+                const m = wallMatrix(x, z, [0, 1]);
+                put('fabric', hex, m, [softBox(-0.21, 0.21, 0.02, 0.36, -0.21, 0.21, 0.03, 2), softBox(-0.215, 0.215, 0.365, 0.43, -0.215, 0.215, 0.03, 2)]);
+                block(m, -0.21, 0.21, -0.21, 0.21);
+            };
+            const nest = (x, z) => {                                     // dua meja sarang: yang kecil disorong ke bawah
+                const m = wallMatrix(x, z, [0, 1]);
+                [[0, 0, 0.30, 0.44], [0.27, 0.10, 0.20, 0.35]].forEach(([a, b, q, h]) => {
+                    put('oak', OAK, m, [tubeGeo(q, q, 0.022, a, h, b, 32)]);
+                    put('satin', BLACK, m, [0, 1, 2].map(i => tubeGeo(0.010, 0.010, h - 0.01, a + Math.cos(i * 2.094) * q * 0.78, h / 2, b + Math.sin(i * 2.094) * q * 0.78, 8)));
+                });
+                block(m, -0.28, 0.44, -0.28, 0.28);
+            };
+            const pegboard = (m, w, y1, y2) => {                         // papan berlubang dengan cangkuk
+                put('satin', WHITE, m, [boxGeo(-w / 2, w / 2, y1, y2, 0.012, 0.022)]);
+                const holes = [];
+                for (let x = -w / 2 + 0.04; x < w / 2 - 0.02; x += 0.05) for (let y = y1 + 0.04; y < y2 - 0.02; y += 0.05) holes.push(boxGeo(x - 0.003, x + 0.003, y - 0.008, y + 0.008, 0.0222, 0.0226));
+                put('matte', 0x8b8780, m, holes);
+            };
+            const cubes = (m, cols, rows, s, d, fill) => {               // rak petak; separuh diisi kotak
+                const W = cols * s, H = rows * s, t = 0.018;
+                put('oak', OAK, m, [boxGeo(-W / 2, W / 2, 0, H, 0, 0.008), ...Array.from({ length: cols + 1 }, (_, i) => boxGeo(Math.min(Math.max(-W / 2 + i * s - t / 2, -W / 2), W / 2 - t), Math.min(Math.max(-W / 2 + i * s - t / 2, -W / 2), W / 2 - t) + t, 0, H, 0.008, d)),
+                    ...Array.from({ length: rows + 1 }, (_, i) => boxGeo(-W / 2, W / 2, Math.max(i * s - t, 0), Math.max(i * s, t), 0.008, d))]);
+                for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+                    const a = -W / 2 + i * s + 0.018, y = j * s + 0.018, hex = fill[(i + j * cols) % fill.length];
+                    if (hex) box(m, a, a + s - 0.036, y, s * 0.72, 0.03, d - 0.02, hex); else books(m, a + 0.01, a + s - 0.06, y, 0.03, s * 0.80);
+                }
+                block(m, -W / 2, W / 2, 0, d);
+            };
+            const washer = m => {
+                put('satin', WHITE, m, [boxGeo(-0.30, 0.30, 0.02, 0.85, 0, 0.58)]);
+                put('satin', 0xd6d8da, m, [boxGeo(-0.29, 0.29, 0.74, 0.84, 0.58, 0.585)]);
+                put('metal', STEEL, m, [new THREE.TorusGeometry(0.175, 0.022, 10, 36).translate(0, 0.42, 0.585)]);
+                put('satin', 0x20262b, m, [new THREE.CircleGeometry(0.165, 32).translate(0, 0.42, 0.586)]);
+                put('satin', BLACK, m, [new THREE.CylinderGeometry(0.03, 0.03, 0.02, 20).rotateX(Math.PI / 2).translate(0.10, 0.79, 0.59), boxGeo(-0.24, -0.06, 0.77, 0.81, 0.585, 0.587)]);
+                block(m, -0.30, 0.30, 0, 0.60);
+            };
+            const jars = (m, x1, x2, y, z) => { for (let x = x1 + 0.05, i = 0; x < x2 - 0.03; x += 0.10, i++) put('satin', [0xd8b98a, 0xb5654a, 0xe8e2d2, 0x7d8f63][i % 4], m, [tubeGeo(0.038, 0.038, 0.13 + 0.04 * (i % 2), x, y + (0.13 + 0.04 * (i % 2)) / 2, z, 16)]); };
+            const bedDrawers = (x, z, n, w, sides) => sides.forEach(k => {   // laci di bawah katil
+                const m = wallMatrix(x, z, n).multiply(new THREE.Matrix4().makeTranslation(k * (w / 2 + 0.05), 0, 1.02)).multiply(new THREE.Matrix4().makeRotationY(k * Math.PI / 2));
+                put('oak', OAK, m, [boxGeo(-0.92, 0.92, 0.03, 0.34, -0.40, 0)]);
+                front(m, -0.92, 0, 0.03, 0.34, 0, 't'); front(m, 0, 0.92, 0.03, 0.34, 0, 't');
+            });
+            const bedside = (m, x) => {                                  // rak tepi katil dengan lampu dinding
+                put('oak', OAK, m, [boxGeo(x - 0.12, x + 0.12, 0.48, 0.50, 0, 0.24), boxGeo(x - 0.12, x + 0.12, 0.62, 0.64, 0, 0.24), boxGeo(x - 0.12, x - 0.105, 0.50, 0.62, 0, 0.24), boxGeo(x + 0.105, x + 0.12, 0.50, 0.62, 0, 0.24)]);
+                put('satin', BLACK, m, [boxGeo(x - 0.02, x + 0.02, 1.18, 1.26, 0, 0.02), boxGeo(x - 0.006, x + 0.006, 1.21, 1.222, 0.02, 0.14)]);
+                put('fabric', 0xf3ead8, m, [new THREE.CylinderGeometry(0.05, 0.08, 0.10, 20).translate(x, 1.19, 0.15)]);
+            };
+            const picture = (m, x, y, w, h, hex) => { put('satin', BLACK, m, [boxGeo(x - w / 2, x + w / 2, y, y + h, 0, 0.018)]); put('matte', 0xf4f1ea, m, [boxGeo(x - w / 2 + 0.012, x + w / 2 - 0.012, y + 0.012, y + h - 0.012, 0.018, 0.0195)]); put('matte', hex, m, [new THREE.CircleGeometry(w * 0.24, 24).translate(x, y + h * 0.55, 0.0205)]); };
+
+            // Pelan 2: stor bertingkap; rak di sisi dan belakang, lantai kekal lapang
+            function storeShelves() {
+                const m = wallMatrix(5.1042, -0.762, [1, 0]), H = [0.35, 0.75, 1.15, 1.55, 1.95];
+                put('satin', WHITE, m, [-0.66, 0, 0.64].flatMap(x => [0.02, 0.31].map(z => boxGeo(x, x + 0.02, 0, 2.15, z, z + 0.02))));
+                put('oak', OAK, m, H.map(y => boxGeo(-0.66, 0.66, y, y + 0.02, 0.01, 0.33)));
+                H.forEach((y, i) => { box(m, -0.62, -0.20, y + 0.02, 0.24, 0.04, 0.31, [SAND, SAGE][i % 2]); if (i % 2) jars(m, -0.12, 0.60, y + 0.02, 0.17); else box(m, -0.10, 0.30, y + 0.02, 0.26, 0.04, 0.31, NAVY); });
+                block(m, -0.66, 0.66, 0, 0.33);
+                const n = wallMatrix(5.80, -0.075, [0, -1]);
+                [1.55, 1.95].forEach(y => { shelf(n, 0.70, y, 0.25); box(n, -0.30, 0.04, y + 0.025, 0.22, 0.02, 0.23, SAND); });
+            }
+
+            // Pelan 3: storan tinggi, perabot dua fungsi, lantai kekal lapang di setiap ruang
+            function furnishPlan3() {
+                // Living: dinding storan sekeliling TV, meja sarang, pouf berstorage
+                {
+                    const m = wallMatrix(-4.12, -1.599, [0, -1]);
+                    cubes(m, 1, 6, 0.36, 0.36, [SAND, null, SAGE, null, null, null]);
+                    const t = wallMatrix(-2.60, -1.599, [0, -1]);
+                    shelf(t, 1.00, 1.72, 0.22); books(t, -0.42, 0.02, 1.745, 0.02, 0.24); plant(t, 0.30, 1.745, 0.11, 0.9);
+                    rug(-2.65, -3.25, 2.30, 1.35, 0xc9c2b2); nest(-2.70, -3.20); pouf(-1.72, -3.10, MUSTARD);
+                    lamp(-1.27, -4.88);
+                    const f = wallMatrix(-4.66, -5.107, [0, 1]); picture(f, 0, 1.35, 0.36, 0.50, 0xb5654a);
+                }
+                // Dining: kabinet kasut nipis kedua dengan cangkuk, bufet dan rak pinggan pada dinding TV
+                {
+                    const m = wallMatrix(3.1255, -3.66, [-1, 0]), w = 0.85, d = 0.22, h = 1.27;
+                    carcass(m, w, 0.06, h - 0.02, d);
+                    put('oak', OAK, m, [boxGeo(-w / 2, w / 2, h - 0.02, h, 0, d)]);
+                    [[-w / 2, 0], [0, w / 2]].forEach(([a, b]) => { front(m, a, b, 0.06, 0.60, d - T, 't'); front(m, a, b, 0.60, 1.25, d - T, 't'); });
+                    put('oak', OAK, m, [boxGeo(-0.42, 0.42, 1.66, 1.74, 0, 0.02)]);
+                    put('satin', BLACK, m, [-0.33, -0.11, 0.11, 0.33].map(x => boxGeo(x - 0.008, x + 0.008, 1.64, 1.70, 0.02, 0.07)));
+                    box(m, 0.05, 0.36, 1.27, 0.13, 0.02, 0.20, SAGE);
+                    block(m, -w / 2, w / 2, 0, d);
+                    const b = lowUnit(0.42, -1.599, [0, -1], 1.60, 0.85, 0.38, 4, true);
+                    shelf(b, 1.40, 1.45, 0.20); shelf(b, 1.40, 1.80, 0.20);
+                    jars(b, -0.66, 0.10, 1.475, 0.10); plant(b, 0.48, 1.475, 0.10, 0.9); plant(b, -0.52, 1.825, 0.10, 0.8);
+                    put('satin', 0xf3f1ea, b, [0, 1, 2, 3].map(i => tubeGeo(0.11, 0.08, 0.018, 0.25, 1.835 + i * 0.020, 0.10, 24)));
+                    vase(b, 0.60, 0.85, 0.18, 0x8c6f58, 1.2); box(b, -0.68, -0.30, 0.85, 0.14, 0.05, 0.32, SAND);
+                }
+                // Kitchen: troli beroda, rel perkakas, rak rempah
+                {
+                    const m = wallMatrix(3.30, -2.96, [1, 0]);
+                    [0.12, 0.42, 0.72].forEach(y => { put('satin', NAVY, m, [boxGeo(-0.14, 0.14, y, y + 0.012, 0.02, 0.40), boxGeo(-0.14, 0.14, y, y + 0.09, 0.02, 0.028), boxGeo(-0.14, 0.14, y, y + 0.09, 0.392, 0.40), boxGeo(-0.14, -0.132, y, y + 0.09, 0.02, 0.40), boxGeo(0.132, 0.14, y, y + 0.09, 0.02, 0.40)]); jars(m, -0.13, 0.13, y + 0.012, 0.20); });
+                    put('satin', NAVY, m, [-0.132, 0.124].flatMap(x => [0.03, 0.38].map(z => boxGeo(x, x + 0.008, 0.05, 0.82, z, z + 0.012))));
+                    put('matte', BLACK, m, [-0.12, 0.12].flatMap(x => [0.05, 0.37].map(z => new THREE.CylinderGeometry(0.025, 0.025, 0.02, 14).rotateZ(Math.PI / 2).translate(x, 0.026, z))));
+                    block(m, -0.14, 0.14, 0, 0.40);
+                    const f = wallMatrix(4.05, -5.107, [0, 1]);
+                    shelf(f, 0.62, 1.55, 0.16); jars(f, -0.28, 0.28, 1.575, 0.08);
+                    put('metal', STEEL, f, [boxGeo(-0.30, 0.30, 1.36, 1.372, 0.03, 0.042), ...[-0.2, -0.08, 0.04, 0.16].flatMap(x => [boxGeo(x - 0.004, x + 0.004, 1.16, 1.36, 0.032, 0.040), new THREE.SphereGeometry(0.03, 12, 8).scale(1, 1.3, 0.35).translate(x, 1.14, 0.036)])]);
+                }
+                // Stor & dobi: mesin di hujung, rak cetek satu barang dalam supaya laluan muat, barang jarang guna di atas
+                {
+                    washer(wallMatrix(6.1735, -1.067, [-1, 0]));
+                    const e = wallMatrix(6.1735, -1.067, [-1, 0]);
+                    put('oak', OAK, e, [boxGeo(-0.37, 0.37, 0.86, 0.885, 0, 0.60)]);
+                    box(e, -0.33, 0.00, 0.885, 0.24, 0.12, 0.50, SAND); jars(e, 0.04, 0.34, 0.885, 0.20);
+                    const b = wallMatrix(4.90, -0.6846, [0, -1]);
+                    put('satin', WHITE, b, [boxGeo(-0.60, -0.58, 0, 2.0, 0, 0.17), boxGeo(-0.01, 0.01, 0, 2.0, 0, 0.17), boxGeo(0.58, 0.60, 0, 2.0, 0, 0.17)]);
+                    [0.10, 0.44, 0.78, 1.12, 1.46, 1.80].forEach((y, i) => { put('oak', OAK, b, [boxGeo(-0.60, 0.60, y, y + 0.018, 0, 0.17)]); if (i % 2) jars(b, -0.56, 0.56, y + 0.018, 0.085); else { box(b, -0.55, -0.05, y + 0.018, 0.22, 0.01, 0.16, SAGE); box(b, 0.05, 0.55, y + 0.018, 0.22, 0.01, 0.16, SAND); } });
+                    block(b, -0.60, 0.60, 0, 0.17);
+                    put('oak', OAK, b, [boxGeo(-1.20, 1.20, 2.12, 2.14, 0, 0.32)]);
+                    [-1.0, -0.5, 0, 0.5].forEach((x, i) => box(b, x, x + 0.42, 2.14, 0.28, 0.03, 0.30, [NAVY, SAND][i % 2]));
+                    const p = wallMatrix(3.2755, -1.067, [1, 0]);
+                    pegboard(p, 0.60, 1.05, 1.75);
+                    put('satin', MUSTARD, p, [boxGeo(-0.20, -0.17, 1.25, 1.60, 0.03, 0.05), boxGeo(-0.04, 0.10, 1.42, 1.60, 0.03, 0.06)]); put('metal', STEEL, p, [boxGeo(0.16, 0.18, 1.20, 1.60, 0.03, 0.045)]);
+                }
+                // Family Area: storan tinggi di kiri kanan TV, rak buku ke siling, sudut mainan
+                {
+                    const m = wallMatrix(0.61, -1.449, [0, 1]);
+                    const tall = (a, b) => { put('oak', OAK, m, [boxGeo(a, b, 0.05, 2.34, 0, 0.36)]); backing(m, a, b, 0.05, 2.34, 0.364); front(m, a, b, 0.05, 1.20, 0.364, 'r'); front(m, a, b, 1.20, 2.34, 0.364, 'r', 1.36); block(m, a, b, 0, 0.38); };
+                    tall(-1.36, -0.92); tall(0.92, 1.22);
+                    put('oak', OAK, m, [boxGeo(-0.92, 0.92, 1.98, 2.34, 0, 0.30)]); backing(m, -0.92, 0.92, 1.98, 2.34, 0.304);
+                    [-0.92, -0.306, 0.307].forEach(x => front(m, x, x + 0.613, 1.98, 2.34, 0.304));
+                    rug(0.61, 0.05, 1.90, 1.30, 0xb9c0b8); nest(0.52, 0.02); pouf(1.42, 0.10, MUSTARD); pouf(-0.32, 0.12, 0xb5654a);
+                    const c = wallMatrix(3.1255, -0.42, [-1, 0]);
+                    cubes(c, 3, 2, 0.36, 0.30, [MUSTARD, SAGE, 0xb5654a, null, NAVY, null]); plant(c, -0.36, 0.72, 0.15, 1.0);
+                    const k = wallMatrix(-0.02, 2.668, [0, -1]);
+                    put('oak', OAK, k, [boxGeo(-0.60, 0.60, 2.04, 2.40, 0, 0.26)]); backing(k, -0.60, 0.60, 2.04, 2.40, 0.264); front(k, -0.60, 0, 2.04, 2.40, 0.264); front(k, 0, 0.60, 2.04, 2.40, 0.264);
+                }
+                // Bedroom 4: katil siang berlaci (sofa waktu siang), meja di bawah rak, almari penuh
+                {
+                    const m = wallMatrix(5.15, 1.449, [0, -1]);                 // memanjang pada dinding belakang: 2000 x 880
+                    put('oak', OAK, m, [boxGeo(-1.00, 1.00, 0.03, 0.34, 0.01, 0.86), boxGeo(-1.00, 1.00, 0.34, 0.86, 0, 0.035), boxGeo(-1.00, -0.965, 0.34, 0.74, 0.035, 0.86), boxGeo(0.965, 1.00, 0.34, 0.74, 0.035, 0.86)]);
+                    front(m, -1.00, 0, 0.04, 0.34, 0.862, 't'); front(m, 0, 1.00, 0.04, 0.34, 0.862, 't');
+                    put('fabric', 0xf4f2ee, m, [softBox(-0.96, 0.96, 0.34, 0.50, 0.04, 0.85, 0.04, 3)]); put('fabric', SAGE, m, [softBox(-0.965, 0.40, 0.49, 0.525, 0.04, 0.862, 0.016, 2)]);
+                    [[-0.66, MUSTARD], [-0.10, 0xf4f1ea], [0.62, 0xc4b19a]].forEach(([x, h]) => put('fabric', h, m, pillowGeo(0.48, 0.48, 0.17).map(g => g.rotateX(Math.PI / 2 - 0.30).translate(x, 0.74, 0.16))));
+                    block(m, -1.00, 1.00, 0, 0.88);
+                    shelf(m, 1.40, 1.45, 0.20); books(m, -0.62, -0.10, 1.475, 0.02, 0.24); plant(m, 0.45, 1.475, 0.10, 0.9);
+                    const d = wallMatrix(5.36, -0.5346, [0, 1]);                // meja 1000 x 450 dengan papan berlubang
+                    put('oak', OAK, d, [boxGeo(-0.50, 0.50, 0.725, 0.75, 0, 0.45)]);
+                    put('satin', WHITE, d, [boxGeo(-0.50, -0.20, 0.10, 0.725, 0.02, 0.42)]); [[0.10, 0.31], [0.31, 0.52], [0.52, 0.725]].forEach(([a, b]) => front(d, -0.50, -0.20, a, b, 0.422, 't'));
+                    put('satin', BLACK, d, [boxGeo(0.46, 0.485, 0, 0.725, 0.02, 0.045), boxGeo(0.46, 0.485, 0, 0.725, 0.40, 0.425)]);
+                    pegboard(d, 0.80, 1.05, 1.60); shelf(d, 0.90, 1.72, 0.22); books(d, -0.40, 0.10, 1.745, 0.02, 0.24); box(d, 0.14, 0.40, 1.745, 0.18, 0.02, 0.20, SAND);
+                    put('satin', 0x15171b, d, [boxGeo(-0.02, 0.32, 0.752, 0.768, 0.14, 0.38), boxGeo(-0.02, 0.32, 0, 0.23, -0.006, 0.006).rotateX(-0.25).translate(0, 0.765, 0.14)]);   // komputer riba
+                    put('oak', OAK, d, [tubeGeo(0.16, 0.16, 0.03, 0.15, 0.44, 0.24, 24), ...[0, 1, 2].map(i => tubeGeo(0.012, 0.012, 0.43, 0.15 + Math.cos(i * 2.1) * 0.11, 0.215, 0.24 + Math.sin(i * 2.1) * 0.11, 8))]);  // bangku disorong ke bawah meja
+                    block(d, -0.50, 0.50, 0, 0.45);
+                }
+                // Bedroom 3: laci bawah katil, rak tepi katil, papan berlubang di atas meja
+                {
+                    bedDrawers(5.24, 4.802, [0, -1], 1.52, [1, -1]);
+                    const m = wallMatrix(5.24, 4.802, [0, -1]); bedside(m, 0.93); bedside(m, -0.93 + 0.13);
+                    shelf(m, 1.30, 1.62, 0.18); books(m, -0.55, -0.12, 1.645, 0.02, 0.22); plant(m, 0.38, 1.645, 0.09, 0.85);
+                    const d = wallMatrix(5.05, 1.599, [0, 1]); pegboard(d, 1.00, 1.10, 1.60); shelf(d, 1.10, 1.74, 0.22); box(d, -0.50, -0.16, 1.765, 0.20, 0.02, 0.20, NAVY); box(d, -0.12, 0.22, 1.765, 0.20, 0.02, 0.20, SAND);
+                    rug(4.10, 2.62, 0.75, 1.30, 0x9fb0c0);
+                }
+                // Bedroom 2: laci katil di sisi terbuka, meja solek pada almari laci, kotak atas almari
+                {
+                    bedDrawers(-0.9915, 4.93, [1, 0], 1.52, [1]);
+                    const m = wallMatrix(1.9065, 4.35, [-1, 0]);
+                    put('satin', BLACK, m, [new THREE.TorusGeometry(0.26, 0.012, 8, 40).translate(0, 1.42, 0.015)]); put('metal', 0xdfe6e8, m, [new THREE.CircleGeometry(0.255, 40).translate(0, 1.42, 0.014)]);
+                    plant(m, -0.28, 0.78, 0.18, 0.8); box(m, 0.10, 0.34, 0.78, 0.12, 0.06, 0.26, 0xc4a08a);
+                    const h = wallMatrix(-0.9915, 4.93, [1, 0]); shelf(h, 1.40, 1.50, 0.18); books(h, -0.60, -0.15, 1.525, 0.02, 0.22); vase(h, 0.35, 1.525, 0.09, 0xd8d2c6, 1.0);
+                    const w = wallMatrix(-0.2415, 2.818, [0, 1]); [-0.70, -0.22, 0.26].forEach((x, i) => box(w, x, x + 0.44, 2.36, 0.28, 0.06, 0.54, [SAND, SAGE, SAND][i]));
+                    rug(1.05, 4.35, 0.70, 1.20, 0xd3bfae);
+                }
+                // Master: laci bawah katil, rak tepi katil, sudut solek, bakul dobi
+                {
+                    bedDrawers(-4.935, 4.802, [0, -1], 1.83, [1, -1]);
+                    const m = wallMatrix(-4.935, 4.802, [0, -1]); bedside(m, 1.10); bedside(m, -1.12);
+                    shelf(m, 1.70, 1.50, 0.18); plant(m, -0.65, 1.525, 0.09, 0.9); books(m, -0.35, 0.10, 1.525, 0.02, 0.22); vase(m, 0.55, 1.525, 0.09, 0x5f6f64, 1.0);
+                    const c = wallMatrix(-3.70, 1.599, [0, 1]);
+                    put('satin', BLACK, c, [boxGeo(-0.32, 0.32, 1.05, 1.85, 0, 0.02)]); put('metal', 0xdfe6e8, c, [boxGeo(-0.305, 0.305, 1.065, 1.835, 0.02, 0.022)]);
+                    box(c, 0.28, 0.60, 0.78, 0.14, 0.08, 0.36, 0xc4a08a); plant(c, 0.05, 0.78, 0.24, 0.7);
+                    const b = wallMatrix(-5.92, 1.86, [1, 0]); put('fabric', SAND, b, [new THREE.CylinderGeometry(0.19, 0.16, 0.50, 24).translate(0, 0.25, 0)]); put('oak', OAK, b, [tubeGeo(0.195, 0.195, 0.02, 0, 0.51, 0, 24)]); block(b, -0.19, 0.19, -0.19, 0.19);
+                    rug(-4.94, 2.62, 2.30, 0.50, 0xaab5ad);
+                }
+                // Bilik air: rak tuala atas tandas dan rak sudut mandi; tiada apa di lantai
+                [[-1.1415, -2.5155], [3.1255, 2.0565]].forEach(([e, w]) => {
+                    const m = wallMatrix(e, 3.16, [-1, 0]); shelf(m, 0.50, 1.25, 0.18); shelf(m, 0.50, 1.60, 0.18);
+                    [0, 1, 2].forEach(i => put('fabric', [0xf4f1ea, SAGE, SAND][i], m, [softBox(-0.20, 0.10, 1.276 + i * 0.05, 1.324 + i * 0.05, 0.02, 0.17, 0.02, 2)])); plant(m, 0.17, 1.275, 0.09, 0.6);
+                    box(m, -0.21, 0.02, 1.626, 0.14, 0.02, 0.17, SAND);
+                    const h = wallMatrix(w, 3.42, [1, 0]); put('oak', OAK, h, [boxGeo(-0.22, 0.22, 1.60, 1.67, 0, 0.018)]); put('satin', BLACK, h, [-0.15, 0, 0.15].map(x => boxGeo(x - 0.007, x + 0.007, 1.58, 1.63, 0.018, 0.055)));
+                    put('fabric', 0xe9e4d9, h, [softBox(-0.21, -0.03, 1.02, 1.62, 0.025, 0.055, 0.012, 1)]);
+                });
+                // Courtyard: meja lipat pada dinding dan dua kerusi lipat; dilipat bila tidak digunakan
+                {
+                    const y = PLINTH_H - COURT_DROP + 0.01, at = (x, z, t = 0) => new THREE.Matrix4().makeRotationY(t).setPosition(x, y, z), m = at(-2.95, -1.449);
+                    put('oak', OAK, m, [0, 1, 2, 3, 4].map(i => boxGeo(-0.38, 0.38, 0.715, 0.735, 0.02 + i * 0.10, 0.11 + i * 0.10)));
+                    put('satin', BLACK, m, [-0.30, 0.28].flatMap(x => [boxGeo(x, x + 0.02, 0.40, 0.715, 0, 0.02), boxGeo(x, x + 0.02, -0.01, 0.01, 0, 0.50).rotateX(-0.62).translate(0, 0.42, 0.01)]));
+                    block(m, -0.38, 0.38, 0, 0.52);
+                    [[-3.38, 0.9], [-2.52, -0.9]].forEach(([x, t]) => {
+                        const c = at(x, -0.62, Math.PI + t * 0.5);
+                        put('oak', OAK, c, [0, 1, 2, 3].map(i => boxGeo(-0.19, 0.19, 0.43, 0.448, -0.18 + i * 0.09, -0.10 + i * 0.09)).concat([0.62, 0.74].map(h => boxGeo(-0.19, 0.19, h, h + 0.07, -0.21, -0.195))));
+                        put('satin', BLACK, c, [-0.19, 0.17].flatMap(u => [boxGeo(u, u + 0.02, 0, 0.84, -0.215, -0.20), boxGeo(u, u + 0.02, 0, 0.43, 0.17, 0.185)]));
+                        block(c, -0.19, 0.19, -0.21, 0.19);
+                    });
+                }
+            }
+
+            if (PLAN === 2) storeShelves();
+            if (PLAN === 3) furnishPlan3();
 
             // ---- Bahan ----
             const grain = tileCanvas(512, 256, ctx => {
@@ -2621,7 +2927,8 @@ return { createAuditor, createOrbitCamera, createMotion };
             plain(y0, top - CAP, -z0, end);
         }
 
-        function buildWallsAndOpenings() {
+        // Senarai dinding bagi satu pelan; dipakai untuk rumah 3D dan lukisan kecil pada kad pilihan
+        function planWalls(plan, addWall) {
             // Dinding depan (Z = -5.182): Living, Dining, Kitchen
             addWall( -5.0295, -5.182,  -1.0665, -5.182, WALL_H, [
                 { type: 'window', at: 1.66, w: 1.65, panels: 3, ajar: true }
@@ -2641,9 +2948,12 @@ return { createAuditor, createOrbitCamera, createMotion };
                 { type: 'window', at: 1.05, w: 1.35, panels: 3 },
                 { type: 'door',   at: 2.40, w: 1.067, h: 2.134, ornate: true }
             ]);
+            const alter = plan > 1;
             addWall(6.2485, -1.524, 6.2485,  1.524, WALL_H, [
-                { type: 'window', at: 1.524, w: 1.20, panels: 2 }
-            ]);
+                [{ type: 'window', at: 1.524, w: 1.20, panels: 2 }],
+                [{ type: 'window', at: 0.80, w: 0.60, sill: 1.40, h: 0.60 }, { type: 'window', at: 2.286, w: 1.20, sill: 0.75, h: 1.20, panels: 2 }],
+                [{ type: 'window', at: 0.457, w: 0.60, sill: 1.50, h: 0.50 }, { type: 'window', at: 1.604, w: 1.20, panels: 2 }]
+            ][plan - 1]);
             addWall(6.2485,  1.524, 6.2485,  4.877, WALL_H, [
                 { type: 'window', at: 1.68, w: 1.20, panels: 2, ajar: true }
             ]);
@@ -2662,16 +2972,19 @@ return { createAuditor, createOrbitCamera, createMotion };
             // Dinding luar sisi Living & dinding batu angin courtyard
             addWall( -5.0295, -5.182,  -5.0295, -1.524, WALL_H, [{ type: 'door', at: 1.829, w: 2.438, h: 2.286, ornate: true, inward: true }]); // Living <-> Terrace 1
             addWall( -5.0295, -1.524,  -1.0665, -1.524, WALL_H); // Living / Courtyard
-            buildCourtyardScreen();
             addWall( -6.2485,  1.524,  -4.1145,  1.524, WALL_H, [{ type: 'window', at: 1.00, w: 1.20, panels: 2 }]); // Master depan
             addWall( -4.1145,  1.524,  -1.0665,  1.524, WALL_H); // Courtyard / Master
             addWall( -6.2485,  1.524,  -6.2485,  4.877, WALL_H, [{ type: 'window', at: 1.65, w: 1.75, panels: 3 }]); // Master sisi
 
             // Dinding dalaman
             addWall(3.2005, -5.182, 3.2005, -1.524, WALL_H, [{ type: 'opening', at: 3.00, w: 1.15, h: 2.4 }]); // Dining <-> Kitchen
-            addWall(3.2005, -1.524, 6.2485, -1.524, WALL_H); // Kitchen / Bed 4
+            // Kitchen / Bed 4; pintu lipat ke stor di hujung (Pelan 2, tempat pantri) atau di sebelah Dining (Pelan 3)
+            addWall(3.2005, -1.524, 6.2485, -1.524, WALL_H, alter ? [{ type: 'door', at: plan === 2 ? 2.61 : 0.55, w: plan === 2 ? 0.68 : 0.74, leaf: 'fold', into: -1 }] : []);
+            if (alter) addWall(-1.0665, -1.524, 3.2005, -1.524, WALL_H, [{ type: 'opening', at: 3.548, w: 1.2192, h: 2.4 }]); // Dinding TV: Dining / Family
+            if (plan === 2) { addWall(5.0292, -1.524, 5.0292, WALL_T / 2, WALL_H); addWall(5.0292, 0, 6.2485, 0, WALL_H); }              // Stor
+            if (plan === 3) addWall(3.2005, -0.6096, 6.2485, -0.6096, WALL_H);
             addWall( -1.0665, -1.524,  -1.0665,  1.524, WALL_H, [{ type: 'door', at: 1.524, w: 2.438, h: 2.286, leaf: 'slide' }]); // Courtyard <-> Family
-            addWall(3.2005, -1.524, 3.2005,  1.524, WALL_H, [{ type: 'door', at: 0.55, w: 0.90, leaf: 'room', into: 1 }]); // Family <-> Bed 4
+            addWall(3.2005, -1.524, 3.2005,  1.524, WALL_H, [alter ? { type: 'door', at: 2.469, w: 0.90, leaf: 'room', into: 1, hinge: 'end' } : { type: 'door', at: 0.55, w: 0.90, leaf: 'room', into: 1 }]); // Family <-> Bed 4
             addWall(3.2005,  1.524, 6.2485,  1.524, WALL_H); // Bed 4 / Bed 3
             addWall( -1.0665,  1.524,  -1.0665,  2.743, WALL_H, [{ type: 'door', at: 0.61, w: 0.95, leaf: 'room', into: -1 }]); // Family <-> Master
             addWall( -2.5905,  2.743,  -2.5905,  4.877, WALL_H); // Master / Bath 1
@@ -2681,6 +2994,11 @@ return { createAuditor, createOrbitCamera, createMotion };
             addWall(1.9815,  2.743, 1.9815,  4.877, WALL_H);
             addWall(1.9815,  2.743, 3.2005,  2.743, WALL_H, [{ type: 'door', at: 0.50, w: 0.75, leaf: 'fold', into: -1 }]); // Bath 2
             addWall(3.2005,  1.524, 3.2005,  4.877, WALL_H, [{ type: 'door', at: 0.61, w: 0.90, leaf: 'room', into: 1 }]); // Bedroom 3
+        }
+
+        function buildWallsAndOpenings() {
+            planWalls(PLAN, addWall);
+            buildCourtyardScreen();
 
             scene.traverse(obj => {
                 if (obj.isMesh && obj.material === matWallExt) wallMeshes.push(obj);
@@ -3046,7 +3364,8 @@ return { createAuditor, createOrbitCamera, createMotion };
             addRoomLabel('Kitchen', 4.72, -3.35);
             addRoomLabel('Courtyard (Open)', -2.59, 0.0);
             addRoomLabel('Family Area', 1.067, 0.0);
-            addRoomLabel('Bedroom 4', 4.72, 0.0);
+            addRoomLabel('Bedroom 4', ...[[4.72, 0.0], [4.10, 0.55], [4.72, 0.45]][PLAN - 1]);
+            if (PLAN > 1) addRoomLabel(PLAN === 2 ? 'Stor' : 'Stor & Dobi', ...(PLAN === 2 ? [5.64, -0.76] : [4.72, -1.07]));
             addRoomLabel('Master Bed', -4.42, 3.20);
             addRoomLabel('Bath 1', -1.83, 3.81);
             addRoomLabel('Bedroom 2', 0.457, 4.42);
@@ -3127,7 +3446,9 @@ return { createAuditor, createOrbitCamera, createMotion };
             room(3.2005, 6.2485, -5.182, -1.524); // Kitchen
             room( -4.1145,  -1.0665, -1.524,  1.524); // Courtyard
             room( -1.0665, 3.2005, -1.524,  1.524); // Family Area
-            room(3.2005, 6.2485, -1.524,  1.524); // Bedroom 4
+            room(3.2005, 6.2485, PLAN === 3 ? -0.6096 : PLAN === 2 ? 0 : -1.524, 1.524); // Bedroom 4
+            if (PLAN === 2) room(5.0292, 6.2485, -1.524, 0);
+            if (PLAN === 3) room(3.2005, 6.2485, -1.524, -0.6096);
             room( -6.2485,  -2.5905,  1.524,  4.877); // Master Bedroom
             room( -2.5905,  -1.0665,  2.743,  4.877); // Bath 1
             room( -1.0665, 1.9815,  2.743,  6.096); // Bedroom 2
@@ -3275,7 +3596,7 @@ hint.innerHTML = walkView === 'third'
             [labelsGroup, dimensionsGroup].forEach(group => group.children.forEach(o => {
                 if (!o.isSprite) return;
                 if (!o.userData.size) o.userData.size = o.scale.clone();
-                o.scale.copy(o.userData.size).multiplyScalar(third ? 0.5 : 1);
+                o.scale.copy(o.userData.size).multiplyScalar(third ? 0.5 : topView ? 1.15 : 1);
                 const away = Math.hypot(o.position.x - player.x, o.position.z - player.z);
                 o.visible = third ? away > 1.8 : !first || (away > 1.3 && spaceAt(o.position.x, o.position.z) === here);
             }));
@@ -3292,6 +3613,7 @@ hint.innerHTML = walkView === 'third'
             const porch = [...SCONCES.map(([x, y, z]) => [x < -6 ? x - 0.2 : x, y, z > -6 || x < -6 ? z : z - 0.2]), [1.067, 3.5, -5.65], [-5.65, 3.5, -3.353], [-2.6, 3.0, 0], [6.7, 3.3, -2.78]];
             const porchAt = { value: porch.map(p => new THREE.Vector3(...p)) };
             const lampAt = { value: SPACES.map(s => new THREE.Vector3(...(s.at || [0, 0]), s.round ? 1 : 0)) };
+            const mids = { value: SPACES.map(s => new THREE.Vector2(...spaceCentre(s))) };
             const f = v => v.toFixed(4);
             const patch = shader => {
                 shader.uniforms.uCutaway = cutaway;
@@ -3300,6 +3622,7 @@ hint.innerHTML = walkView === 'third'
                 shader.uniforms.uLamps = lamps;
                 shader.uniforms.uBathWall = bathWall;
                 shader.uniforms.uLampAt = lampAt;
+                shader.uniforms.uMid = mids;
                 shader.uniforms.uGain = lampTime.gain;
                 shader.uniforms.uPorch = lampTime.porch;
                 shader.uniforms.uSconce = porchAt;
@@ -3313,6 +3636,7 @@ uniform vec4 uRooms[${N}];
 uniform vec4 uWalls[${N}];
 uniform vec3 uLamps[${N}];
 uniform vec3 uLampAt[${N}];
+uniform vec2 uMid[${N}];
 uniform float uGain;
 uniform float uPorch;
 uniform vec3 uSconce[${porch.length}];
@@ -3345,6 +3669,7 @@ float coverageThreshold(vec2 pixel){
     bool inside = false;
     vec4 r = vec4(0.0), wall = vec4(0.0);
     vec3 lamp = vec3(0.0), lampAt = vec3(0.0);
+    vec2 mid = vec2(0.0);
     bool level = wp.y > ${f(PLINTH_H - COURT_DROP)} && wp.y < ${f(CEIL_Y + 0.02)};
     // Gelung hanya mencari ruang; kiraan berat dibuat sekali selepasnya
     for (int i = 0; i < ${N}; i++) {
@@ -3352,7 +3677,7 @@ float coverageThreshold(vec2 pixel){
       vec2 gap = max(max(q.xy - wp.xz, wp.xz - q.zw), 0.0);
       float g2 = dot(gap, gap);
       away = min(away, g2);
-      if (level && g2 == 0.0) { inside = true; r = q; wall = uWalls[i]; lamp = uLamps[i]; lampAt = uLampAt[i]; break; }
+      if (level && g2 == 0.0) { inside = true; r = q; wall = uWalls[i]; lamp = uLamps[i]; lampAt = uLampAt[i]; mid = uMid[i]; break; }
     }
     away = sqrt(away);
 #ifdef HOUSE_WALL
@@ -3387,7 +3712,7 @@ float coverageThreshold(vec2 pixel){
       sky = lamp.y;
       if (lamp.x > 0.0) {
         ao *= 1.0 - 0.30 * side * exp(-max(${f(CEIL_Y)} - wp.y, 0.0) / 0.30);
-        vec3 toLamp = vec3((r.x + r.z) * 0.5, wn.y < -0.5 ? ${f(CEIL_Y - 1.6)} : ${f(CEIL_Y - 0.30)}, (r.y + r.w) * 0.5) - vCutW;
+        vec3 toLamp = vec3(mid.x, wn.y < -0.5 ? ${f(CEIL_Y - 1.6)} : ${f(CEIL_Y - 0.30)}, mid.y) - vCutW;
         float d2 = dot(toLamp, toLamp);
         float lit = max(dot(wn, toLamp) / sqrt(d2), 0.0) / (1.0 + 0.30 * d2) + 0.10;  // + pantulan dalam bilik
         lampLight = vec3(1.0, 0.86, 0.70) * lamp.x * lit * 0.85 * uGain;
@@ -3395,7 +3720,7 @@ float coverageThreshold(vec2 pixel){
           vec3 bounce = reflect(normalize(vCutW - cameraPosition), wn);
           if (bounce.y > 0.05) {
             vec3 hit = vCutW + bounce * ((${f(CEIL_Y - 0.03)} - vCutW.y) / bounce.y);
-            vec2 q = abs(hit.xz - (r.xy + r.zw) * 0.5);
+            vec2 q = abs(hit.xz - mid);
             vec2 lampQ = abs(q - lampAt.xy);
             float edge = lampAt.z > 0.5 ? length(lampQ) - 0.07 : max(lampQ.x, lampQ.y) - 0.13;
             float shine = 0.20 + 0.80 * pow(1.0 - max(dot(-normalize(vCutW - cameraPosition), wn), 0.0), 3.0);
@@ -3436,6 +3761,7 @@ float coverageThreshold(vec2 pixel){
         }
 
         function teleportToZone(zone) {
+            leaveTop();
             document.querySelectorAll('.zone-btn').forEach(b => b.classList.toggle('active', b.dataset.zoneId === zone.id));
             document.getElementById('currentZoneName').textContent = zone.label;
             document.getElementById('currentZoneDims').textContent = zone.dims;
@@ -3452,11 +3778,155 @@ float coverageThreshold(vec2 pixel){
                 player.x = zone.pos[0];
                 player.z = zone.pos[2];
                 player.groundY = surfaceAt(player.x, player.z);
+                nudgeFree();
                 fpState.yaw = zone.yaw || 0;
                 fpState.pitch = zone.pitch || 0;
                 player.facing = fpState.yaw + Math.PI;
                 orbitCam = AdafX.createOrbitCamera(fpState.yaw);
             }
+        }
+
+        /* ---- Pilihan pelan. Rumah dibina semula apabila pelan bertukar; kedudukan dan tetapan dibawa bersama ---- */
+        const STATE_KEY = 'bidara-pelan';
+        let topView = null;                                              // keadaan bumbung sebelum melihat dari atas
+        function goPlan(id) {
+            if (id === PLAN) { closePicker(); return; }
+            const state = { mode: currentMode, top: !!topView, view: walkView, x: player.x, z: player.z, facing: player.facing, yaw: walkView === 'third' ? orbitCam.yaw : fpState.yaw, pitch: fpState.pitch,
+                cam: camera.position.toArray(), target: orbitControls.target.toArray(), time: timeOfDay, off: ['btnToggleRoof', 'btnToggleFurniture', 'btnToggleLabels', 'btnToggleDimensions'].filter((b, i) => ![topView ? topView.roof : roofVisible, furnitureOn, labelsVisible, dimsVisible][i]) };
+            try { sessionStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) { /* tanpa storan: mula dari pintu depan */ }
+            const veil = document.getElementById('planVeil');
+            veil.textContent = 'Menukar ke ' + PLANS[id].title + '…';
+            veil.style.opacity = 1; veil.style.pointerEvents = 'auto';
+            setTimeout(() => location.replace(location.pathname + '?pelan=' + id), 120);
+        }
+        function restoreState() {
+            let q = null;
+            try { q = JSON.parse(sessionStorage.getItem(STATE_KEY)); sessionStorage.removeItem(STATE_KEY); } catch (e) { /* abaikan */ }
+            if (!q) return false;
+            q.off.forEach(b => document.getElementById(b).click());
+            if (q.time !== timeOfDay) setTimeOfDay(q.time);
+            player.x = q.x; player.z = q.z; player.facing = q.facing; player.groundY = surfaceAt(q.x, q.z);
+            nudgeFree();
+            if (q.top) { showTop(); return true; }
+            if (q.mode === 'orbit') {
+                setMode('orbit');
+                camera.position.fromArray(q.cam); orbitControls.target.fromArray(q.target); orbitControls.update();
+            } else {
+                fpState.yaw = q.yaw; fpState.pitch = q.pitch;
+                orbitCam = AdafX.createOrbitCamera(q.yaw);
+                setMode('walk');
+                if (q.view === 'first') { walkView = 'third'; setWalkView('first'); fpState.pitch = q.pitch; }
+            }
+            showPlace();
+            return true;
+        }
+        // Dinding atau perabot baru di tempat berdiri: alih ke ruang kosong terdekat pada paras yang sama
+        function nudgeFree() {
+            if (canStand(player.x, player.z, player.groundY)) return;
+            for (let r = 0.05; r < 4; r += 0.05) for (let a = 0; a < 32; a++) {
+                const x = player.x + Math.cos(a * Math.PI / 16) * r, z = player.z + Math.sin(a * Math.PI / 16) * r;
+                if (Math.abs(surfaceAt(x, z) - player.groundY) < 0.01 && canStand(x, z, player.groundY)) { player.x = x; player.z = z; return; }
+            }
+        }
+        const zoneIn = i => i < 0 ? null : ZONES.find(z => z.mode === 'walk' && z.id !== 'entrance' && roomAt(z.pos[0], z.pos[2]) === i);
+        function showPlace() {
+            const z = zoneIn(roomAt(player.x, player.z));
+            if (!z) return;
+            document.getElementById('currentZoneName').textContent = z.label;
+            document.getElementById('currentZoneDims').textContent = z.dims;
+        }
+
+        // Lihat dari atas tanpa bumbung, depan rumah di bawah skrin; tekan bilik untuk masuk
+        function showTop() {
+            topView = topView || { roof: roofVisible };
+            roofVisible = false;
+            setMode('orbit');
+            dimensionsGroup.visible = false;
+            document.getElementById('zoneInfoBar').style.display = 'none';
+            // Muatkan rumah di antara butang atas dan petunjuk bawah (3.05 m = tinggi dinding, lebih dekat dengan kamera)
+            const half = Math.tan(camera.fov * Math.PI / 360), free = 1 - 230 / window.innerHeight;
+            const h = 3.05 + Math.max(6.4 / (half * free), 6.7 / (half * camera.aspect)), shift = half * h * 60 / window.innerHeight;
+            orbitControls.target.set(0, PLINTH_H, shift);
+            camera.position.set(0, PLINTH_H + Math.min(h, 55), shift - 0.02);
+            if (!topView.mark) {                                         // dinding baru ditanda hijau, hanya dari atas
+                topView.mark = new THREE.Group();
+                const mat = new THREE.MeshBasicMaterial({ color: 0x22c55e, toneMapped: false }), y = PLINTH_H + WALL_H + 0.02;
+                comparedWalls(PLAN).filter(w => w.fresh).forEach(({ a: [x1, z1, x2, z2] }) => topView.mark.add(new THREE.Mesh(boxGeo(Math.min(x1, x2) - 0.09, Math.max(x1, x2) + 0.09, y, y + 0.02, Math.min(z1, z2) - 0.09, Math.max(z1, z2) + 0.09), mat)));
+                scene.add(topView.mark);
+            }
+            orbitControls.update();
+            document.getElementById('topHint').classList.remove('hidden');
+            document.getElementById('btnTopView').textContent = 'Masuk rumah';
+        }
+        function leaveTop() {
+            if (!topView) return;
+            roofVisible = topView.roof; scene.remove(topView.mark); topView = null;
+            dimensionsGroup.visible = dimsVisible;
+            document.getElementById('zoneInfoBar').style.display = '';
+            document.getElementById('topHint').classList.add('hidden');
+            document.getElementById('btnTopView').textContent = 'Dari atas';
+        }
+
+        // Lukisan kecil daripada senarai dinding yang sama dengan rumah 3D; depan rumah di bawah
+        function comparedWalls(plan) {
+            const key = a => a.slice(0, 4).map(v => v.toFixed(3)).join() + JSON.stringify(a[5] || []), base = new Set(), all = [];
+            planWalls(1, (...a) => base.add(key(a)));
+            planWalls(plan, (...a) => all.push({ a, fresh: !base.has(key(a)) }));
+            return all;
+        }
+        function planSketch(plan) {
+            const lines = [];
+            comparedWalls(plan).forEach(({ a, fresh }) => {
+                const [x1, z1, x2, z2, , ops = []] = a, L = Math.hypot(x2 - x1, z2 - z1);
+                const seg = (p, q, w, c) => q - p > 0.02 && lines.push([fresh ? 1 : 0, `<line x1="${-(x1 + (x2 - x1) * p / L)}" y1="${-(z1 + (z2 - z1) * p / L)}" x2="${-(x1 + (x2 - x1) * q / L)}" y2="${-(z1 + (z2 - z1) * q / L)}" stroke="${c}" stroke-width="${w}" stroke-linecap="square"/>`]);
+                let at = 0;
+                [...ops].sort((p, q) => p.at - q.at).forEach(o => { seg(at, o.at - o.w / 2, 0.17, fresh ? '#4ade80' : '#f8fafc'); if (o.type === 'window') seg(o.at - o.w / 2, o.at + o.w / 2, 0.08, '#7dd3fc'); at = o.at + o.w / 2; });
+                seg(at, L, 0.17, fresh ? '#4ade80' : '#f8fafc');
+            });
+            const text = (x, z, t, c = '#cbd5e1') => `<text x="${-x}" y="${-z + 0.15}" font-size="0.46" font-weight="600" text-anchor="middle" fill="${c}">${t}</text>`;
+            const names = [[-3.05, -3.35, 'Living'], [1.07, -3.35, 'Dining'], [4.72, -3.35, 'Kitchen'], [1.07, 0.5, 'Family'], [-2.59, 0, 'Courtyard'], [4.72, 3.2, 'Bed 3'], [0.46, 4.42, 'Bed 2'], [-4.42, 3.2, 'Master'], [4.72, [0, 0.76, 0.46][plan - 1], 'Bed 4']];
+            const stor = plan === 2 ? [5.0292, -1.524, 6.2485, 0] : plan === 3 ? [3.2005, -1.524, 6.2485, -0.6096] : null;
+            return `<svg viewBox="-6.6 -6.4 13.2 12.8" aria-hidden="true"><rect x="-6.25" y="-4.88" width="12.5" height="10.06" fill="#1e293b"/>`
+                + (stor ? `<rect x="${-stor[2]}" y="${-stor[3]}" width="${stor[2] - stor[0]}" height="${stor[3] - stor[1]}" fill="#166534"/>` : '')
+                + lines.sort((a, b) => a[0] - b[0]).map(q => q[1]).join('') + names.map(n => text(...n)).join('')
+                + (stor ? text((stor[0] + stor[2]) / 2, (stor[1] + stor[3]) / 2, 'Stor', '#ffffff') : '') + '</svg>';
+        }
+        function openPicker() { document.getElementById('planPicker').classList.remove('hidden'); clearWalkInput(); document.querySelector('#planCards button').focus({ preventScroll: true }); }
+        function closePicker() { document.getElementById('planPicker').classList.add('hidden'); if (document.activeElement) document.activeElement.blur(); }
+        function setupPlans() {
+            document.getElementById('planCards').innerHTML = [1, 2, 3].map(i => `
+                <div class="rounded-2xl bg-slate-800 border border-slate-700 p-4 flex flex-col">
+                    ${planSketch(i)}
+                    <h3 class="mt-3 text-xl font-bold text-white">${PLANS[i].title}</h3>
+                    <p class="text-base text-slate-200">${PLANS[i].sum}</p>
+                    <ul class="mt-2 mb-4 text-sm text-slate-300 list-disc pl-5 space-y-1 flex-1">${PLANS[i].list.map(t => `<li>${t}</li>`).join('')}</ul>
+                    <button data-plan="${i}" class="min-h-[48px] rounded-xl bg-blue-600 hover:bg-blue-500 text-base font-semibold text-white">Lihat ${PLANS[i].title}</button>
+                </div>`).join('');
+            document.querySelectorAll('[data-plan]').forEach(b => {
+                if (b.closest('#planBar')) b.setAttribute('aria-pressed', String(Number(b.dataset.plan) === PLAN));
+                b.addEventListener('click', () => { b.blur(); goPlan(Number(b.dataset.plan)); });
+            });
+            document.getElementById('btnPickPlan').addEventListener('click', openPicker);
+            window.addEventListener('keydown', e => { if (e.code === 'Escape') closePicker(); });
+            document.getElementById('btnTopView').addEventListener('click', e => {
+                e.currentTarget.blur();
+                if (!topView) return showTop();
+                leaveTop();
+                orbitCam = AdafX.createOrbitCamera(fpState.yaw);
+                setMode('walk');
+            });
+            // Ketik (bukan seret) pada bilik semasa melihat dari atas
+            let press = null;
+            const dom = renderer.domElement;
+            dom.addEventListener('pointerdown', e => { press = topView && e.isPrimary ? [e.clientX, e.clientY] : null; });
+            dom.addEventListener('pointerup', e => {
+                if (!topView || !press || Math.hypot(e.clientX - press[0], e.clientY - press[1]) > 8) return;
+                const ray = new THREE.Raycaster();
+                ray.setFromCamera(new THREE.Vector2(e.clientX / window.innerWidth * 2 - 1, 1 - e.clientY / window.innerHeight * 2), camera);
+                const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -PLINTH_H), new THREE.Vector3());
+                const zone = hit && zoneIn(roomAt(hit.x, hit.z));
+                if (zone) teleportToZone(zone);
+            });
         }
 
         function applyFPRotation() {
@@ -3511,6 +3981,7 @@ float coverageThreshold(vec2 pixel){
             document.getElementById('btnResetCamera').addEventListener('click', () => teleportToZone(ZONES[0]));
 
             document.getElementById('btnToggleRoof').addEventListener('click', () => {
+                if (topView) topView.roof = !roofVisible;
                 roofVisible = !roofVisible;
                 roofGroup.visible = roofVisible;
                 const b = document.getElementById('roofBadge');
